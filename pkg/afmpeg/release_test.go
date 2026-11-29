@@ -16,8 +16,8 @@ import (
 	"testing"
 
 	"gitlab.com/phpboyscout/go/errors"
-	"gitlab.com/phpboyscout/go/signing/openpgpkey"
-	"gitlab.com/phpboyscout/go/signing/verify"
+	"gitlab.com/phpboyscout/go/signing-openpgp/openpgpkey"
+	"gitlab.com/phpboyscout/go/signing-openpgp/verify"
 )
 
 // releaseAssets builds the three manifest assets for a (variant, module), signed

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"gitlab.com/phpboyscout/go/errors"
-	"gitlab.com/phpboyscout/go/signing/verify"
+	"gitlab.com/phpboyscout/go/signing-openpgp/verify"
 )
 
 // Variant selects which licence build of the ffmpeg-wasi engine to load
@@ -88,7 +88,8 @@ type ProvenanceVariant struct {
 
 // ErrProvenanceMismatch is returned when a release's provenance does not
 // corroborate the requested tag or variant. (Signature failures surface as
-// signing/verify's ErrSignatureInvalid; checksum failures as ErrChecksumMismatch.)
+// signing-openpgp/verify's ErrSignatureInvalid; checksum failures as
+// ErrChecksumMismatch.)
 var ErrProvenanceMismatch = errors.NewSentinel("afmpeg.provenance_mismatch", "afmpeg: release provenance mismatch")
 
 // releaseBundle is the set of fetched (or locally supplied) assets for one

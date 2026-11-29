@@ -13,14 +13,14 @@ import (
 	"time"
 
 	"gitlab.com/phpboyscout/go/errors"
-	"gitlab.com/phpboyscout/go/signing/openpgpkey"
-	"gitlab.com/phpboyscout/go/signing/verify"
+	"gitlab.com/phpboyscout/go/signing-openpgp/openpgpkey"
+	"gitlab.com/phpboyscout/go/signing-openpgp/verify"
 )
 
 var testKeyEpoch = time.Unix(0, 0)
 
-// testSigningKey returns a generated RSA-3072 key (the minimum signing/verify
-// accepts) and its armored OpenPGP public half — the publisher's keypair stand-in.
+// testSigningKey returns a generated RSA-3072 key (the minimum
+// signing-openpgp/verify accepts) and its armored OpenPGP public half — the publisher's keypair stand-in.
 func testSigningKey(t *testing.T) (*rsa.PrivateKey, []byte) {
 	t.Helper()
 

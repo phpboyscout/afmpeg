@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"gitlab.com/phpboyscout/go/signing/verify"
+	"gitlab.com/phpboyscout/go/signing-openpgp/verify"
 )
 
 // signingKeyFingerprint pins afmpeg's trust root: the OpenPGP fingerprint of

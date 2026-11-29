@@ -30,14 +30,8 @@ github.com/tetratelabs/wazero v1.12.0 h1:DuWcpNu/FzgEXgGBDp8J1Spc+CWOvvtvVyjKlaZ
 github.com/tetratelabs/wazero v1.12.0/go.mod h1:LvKtzl2RqO4gyF27BiXU+nKAjcV8f38U+kP/q2vgxh0=
 gitlab.com/phpboyscout/go/errors v0.4.1 h1:dIe0XMAkQlY1ICGhtbU+5ioJD5Wj5prkF+QP1nwuf0M=
 gitlab.com/phpboyscout/go/errors v0.4.1/go.mod h1:/8d5w6/fFkCJDVkxZTd8vmVuqzJTmMorsfBtRz1cz30=
-gitlab.com/phpboyscout/go/signing v0.16.0 h1:kqEv2Dz7hfq7ZjspaV6SXhBgAhdVVL17U/L0IWRQWog=
-gitlab.com/phpboyscout/go/signing v0.16.0/go.mod h1:hnvI3JeQjC3R4mXWgB4eHuhJKU7ucGatgd94VYgCjps=
-gitlab.com/phpboyscout/go/signing-minisign v0.1.0 h1:HSJ/SbhIk2Nwl4Tp1a0gUJflSse7NJaXzY7IdCe+0B8=
-gitlab.com/phpboyscout/go/signing-minisign v0.1.0/go.mod h1:Yn6/F2a3cjmuU7JRN3R44z9suOBdEhceVl/JKFsb8Ts=
 gitlab.com/phpboyscout/go/signing-openpgp v0.1.1 h1:bHQANFKyLOXL8e9r+XS5gqfjmwGIDMaoStqa2Q2bfos=
 gitlab.com/phpboyscout/go/signing-openpgp v0.1.1/go.mod h1:tTjcC4qWh/vgEAXIJb/BFNvB4xdRtOQ/lQEakUinUwU=
-gitlab.com/phpboyscout/go/signing-trust v0.1.0 h1:FnI9EoXydcsJqtkQ1rUq1XrN2yBPKXKs0P4bjXWoKMU=
-gitlab.com/phpboyscout/go/signing-trust v0.1.0/go.mod h1:YEhl7/MV30InYuWVav5xSGpEolnPKuD3RPdRJS3NtPw=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
 go.yaml.in/yaml/v3 v3.0.5/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=

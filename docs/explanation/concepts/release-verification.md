@@ -17,7 +17,7 @@ acquisition paths with deliberately different trust postures (spec
 - **`WithModuleRelease`**: *certified*, for the project's own published releases. This page is
   about that path.
 
-Verification reuses the org signing module, **`gitlab.com/phpboyscout/go/signing`** (the same
+Verification reuses the org signing module, **`gitlab.com/phpboyscout/go/signing-openpgp`** (the same
 OpenPGP/WKD machinery go-tool-base uses) rather than any afmpeg-specific crypto.
 
 ## The chain
@@ -28,7 +28,7 @@ Every ffmpeg-wasi release publishes `checksums.txt` (the SHA-256 of every asset,
 verifies, in order:
 
 1. **The signature**, against the release-signing public key **embedded in afmpeg**
-   (`signing/verify`'s `VerifyManifestSignature`). The private key lives in AWS KMS and can be
+   (`signing-openpgp/verify`'s `VerifyManifestSignature`). The private key lives in AWS KMS and can be
    wielded only by ffmpeg-wasi's tagged-release CI job (via GitLab OIDC). No human, no long-lived
    credential. OpenPGP identifies the signing key by fingerprint; afmpeg's embedded key is the
    trust anchor.
@@ -40,7 +40,7 @@ verifies, in order:
    `ffmpeg-wasi-lgpl.wasm`).
 
 Only then is the module compiled. Each failure is its own typed error:
-`signing/verify.ErrSignatureInvalid`, `ErrChecksumMismatch`, `ErrProvenanceMismatch`. Because the
+`signing-openpgp/verify.ErrSignatureInvalid`, `ErrChecksumMismatch`, `ErrProvenanceMismatch`. Because the
 signature covers `checksums.txt` and `checksums.txt` covers everything else, **one signature
 certifies the whole release**.
 
@@ -48,7 +48,7 @@ certifies the whole release**.
 
 On every **online** fetch afmpeg also fetches the signing keys from the **Web Key Directory** on
 `openpgpkey.phpboyscout.uk` and requires them to **match the embedded keys by fingerprint**
-(`signing/verify`'s composite resolver). The trust set afmpeg verifies against is always the
+(`signing-openpgp/verify`'s composite resolver). The trust set afmpeg verifies against is always the
 embedded one. WKD can veto a load, but it can never add a key.
 
 - A **fingerprint mismatch** (embedded vs WKD) is a hard failure, and a tamper signal.

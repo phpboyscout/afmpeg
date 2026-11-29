@@ -17,7 +17,7 @@ import (
 var keyFS embed.FS
 
 // embeddedTrustKeys returns the armored trust keys, one []byte per .asc file, for
-// signing/verify's LoadTrustSet / BuildKeyResolver.
+// signing-openpgp/verify's LoadTrustSet / BuildKeyResolver.
 func embeddedTrustKeys() ([][]byte, error) {
 	names, err := fs.Glob(keyFS, "keys/*.asc")
 	if err != nil {

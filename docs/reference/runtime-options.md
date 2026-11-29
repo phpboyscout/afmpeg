@@ -209,6 +209,10 @@ Why it exists at all is covered in
 
 ## Errors `New` can return
 
+`verify` is `gitlab.com/phpboyscout/go/signing-openpgp/verify`. Match its errors,
+not those of `gitlab.com/phpboyscout/go/signing/verify`: before go/signing v0.16.0
+that package declared its own, which `errors.Is` does not match.
+
 | Error | Cause |
 |---|---|
 | `ErrNoModule` | no module source and no `WithBackend` |
