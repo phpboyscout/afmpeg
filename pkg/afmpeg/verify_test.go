@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"gitlab.com/phpboyscout/go/errors"
-	"gitlab.com/phpboyscout/go/signing/openpgpkey"
-	"gitlab.com/phpboyscout/go/signing/verify"
+	"gitlab.com/phpboyscout/go/signing-openpgp/openpgpkey"
+	"gitlab.com/phpboyscout/go/signing-openpgp/verify"
 )
 
 var testKeyEpoch = time.Unix(0, 0)

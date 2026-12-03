@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"gitlab.com/phpboyscout/go/errors"
-	"gitlab.com/phpboyscout/go/signing/verify"
+	"gitlab.com/phpboyscout/go/signing-openpgp/verify"
 )
 
 // Variant selects which licence build of the ffmpeg-wasi engine to load

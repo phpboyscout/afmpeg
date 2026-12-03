@@ -39,8 +39,8 @@ foundation of the OpenPGP release-verification stack:
 
 ```
 pkg/afmpeg
-  → gitlab.com/phpboyscout/go/signing/verify     (WithModuleRelease / WKD — specs 0010/0011)
-    → github.com/ProtonMail/go-crypto/openpgp     (OpenPGP)
+  → gitlab.com/phpboyscout/go/signing-openpgp/verify  (WithModuleRelease / WKD — specs 0010/0011)
+    → github.com/ProtonMail/go-crypto/openpgp          (OpenPGP)
       → golang.org/x/crypto/hkdf
 ```
 

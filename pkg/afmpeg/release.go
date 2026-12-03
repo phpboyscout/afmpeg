@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"gitlab.com/phpboyscout/go/errors"
-	"gitlab.com/phpboyscout/go/signing/verify"
+	"gitlab.com/phpboyscout/go/signing-openpgp/verify"
 )
 
 // defaultReleaseBaseURL is the ffmpeg-wasi release store. It holds every
@@ -134,7 +134,7 @@ func withReleaseKeys(armoredKeys ...[]byte) ReleaseOption {
 // checksums, the module's and provenance's checksums, and that provenance names
 // this tag and this variant (spec 0010, revised to
 // gitlab.com/phpboyscout/go/signing). Only then is the module compiled. Any
-// tamper fails with a typed error (signing/verify.ErrSignatureInvalid,
+// tamper fails with a typed error (signing-openpgp/verify.ErrSignatureInvalid,
 // ErrChecksumMismatch, ErrProvenanceMismatch).
 //
 // Unlike WithModuleURL (bring-your-own, uncertified), this path is for the

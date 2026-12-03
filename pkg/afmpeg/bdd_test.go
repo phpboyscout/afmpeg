@@ -12,8 +12,8 @@ import (
 
 	"github.com/cucumber/godog"
 	"gitlab.com/phpboyscout/go/errors"
-	"gitlab.com/phpboyscout/go/signing/openpgpkey"
-	"gitlab.com/phpboyscout/go/signing/verify"
+	"gitlab.com/phpboyscout/go/signing-openpgp/openpgpkey"
+	"gitlab.com/phpboyscout/go/signing-openpgp/verify"
 )
 
 // releaseWorld is the per-scenario state for the release-verification feature.
