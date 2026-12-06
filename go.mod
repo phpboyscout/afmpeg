@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/cucumber/godog v0.16.0
-	github.com/spf13/afero v1.16.0
+	github.com/spf13/afero v1.16.1
 	github.com/tetratelabs/wazero v1.12.0
 	gitlab.com/phpboyscout/go/errors v0.4.1
 	gitlab.com/phpboyscout/go/signing-openpgp v0.2.0
