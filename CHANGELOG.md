@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.19.1](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.19.1)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.19.0...v0.19.1)
+
+### Bug Fixes
+
+- **deps**: update module golang.org/x/image to v0.49.0 ([80bbef8](https://gitlab.com/phpboyscout/afmpeg/-/commit/80bbef8dd52bf3f272168e3ef1df909f6ce7eeff))
+
 ## [v0.19.0](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.19.0)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.18.0...v0.19.0)
