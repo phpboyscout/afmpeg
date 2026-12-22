@@ -22,7 +22,7 @@ const (
 	maxModuleBytes = 256 << 20 // 256 MiB
 
 	cacheDirPerm  = 0o755
-	cacheFilePerm = 0o644
+	cacheFilePerm = 0o600
 )
 
 // ErrChecksumMismatch is returned by a URL-sourced module whose downloaded bytes
