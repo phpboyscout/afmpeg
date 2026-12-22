@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.19.2](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.19.2)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.19.1...v0.19.2)
+
+### Bug Fixes
+
+- **fetch**: write the module cache owner-only ([345cd08](https://gitlab.com/phpboyscout/afmpeg/-/commit/345cd080fdccdf66499b98e95367ef4d11a08ed4))
+
 ## [v0.19.1](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.19.1)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.19.0...v0.19.1)
