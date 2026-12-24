@@ -1,7 +1,6 @@
 package afmpeg
 
 import (
-	"bytes"
 	"context"
 
 	"github.com/spf13/afero"
@@ -11,6 +10,7 @@ import (
 	wsys "github.com/tetratelabs/wazero/sys"
 	"gitlab.com/phpboyscout/go/errors"
 
+	"gitlab.com/phpboyscout/afmpeg/internal/capture"
 	"gitlab.com/phpboyscout/afmpeg/internal/vfs"
 )
 
@@ -80,13 +80,14 @@ func (b *wasmBackend) Invoke(ctx context.Context, fs afero.Fs, args ...string) (
 		return Result{}, err
 	}
 
-	var stdout, stderr bytes.Buffer
+	limits := capture.LimitsFrom(ctx)
+	stdout, stderr := capture.NewResult(limits.Result), capture.NewLog(limits.Log)
 
 	cfg := wazero.NewModuleConfig().
 		WithName("").
 		WithArgs(append([]string{guestName}, args...)...).
-		WithStdout(&stdout).
-		WithStderr(&stderr).
+		WithStdout(stdout).
+		WithStderr(stderr).
 		WithFSConfig(mount)
 
 	// withSetjmp enables the setjmp/longjmp snapshotter for this invocation; the
@@ -101,10 +102,15 @@ func (b *wasmBackend) Invoke(ctx context.Context, fs afero.Fs, args ...string) (
 		return Result{}, err
 	}
 
+	out, err := stdout.Text()
+	if err != nil {
+		return Result{}, err //nolint:wrapcheck // the package's own sentinel
+	}
+
 	// The engine's own "sandbox" field says "unavailable" here, because its
 	// Landlock code is compiled out of the wasm build; the WASI runtime is what
 	// confines it (spec 0047 D3).
-	return Result{ExitCode: exitCode, Stdout: stdout.String(), Stderr: stderr.String(), Sandbox: SandboxWASI}, nil
+	return Result{ExitCode: exitCode, Stdout: out, Stderr: stderr.String(), Sandbox: SandboxWASI}, nil
 }
 
 // mountConfig builds a wazero FSConfig that mounts the vfs bridge over fs at the

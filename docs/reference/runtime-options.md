@@ -25,6 +25,8 @@ a progress channel) rides on the context you pass to `Run`/`RunJob`/`Probe`/`Fra
 |---|---|---|
 | `WithMemoryLimit` | **512 MB** (`512 << 20` bytes) of guest linear memory | `WithMemoryLimit(0)` |
 | `WithTimeout` | **1 hour** per invocation | `WithTimeout(0)` |
+| `WithLogLimit` | **1 MiB** of the engine's log | `WithLogLimit(0)` |
+| `WithResultLimit` | **64 MiB** of result JSON | `WithResultLimit(0)` |
 | module source | none, so `New` returns `ErrNoModule` | one is mandatory |
 | `WithBackend` | the sandboxed WASM backend (wazero) | — |
 | `WithReleaseProfile` | `ProfileLean` | — |
@@ -75,7 +77,9 @@ Pass one. Passing two is a silent choice, not a rejected one.
   a `WithModuleRelease` fetch, which never runs;
 - **`WithMemoryLimit` has no effect**: the cap is a wazero runtime setting, and there is no
   wazero runtime. A native driver is an ordinary subprocess bounded by the operating system;
-- **`WithTimeout` still applies**: the deadline is imposed by `Run`, above the backend seam.
+- **`WithTimeout` still applies**: the deadline is imposed by `Run`, above the backend seam;
+- **`WithLogLimit` and `WithResultLimit` still apply** to the native backend. A backend of your
+  own captures its output its own way.
 
 `New` still runs its vocabulary preflight against the backend, so an outdated native driver is
 rejected exactly as an outdated module is.
@@ -123,6 +127,22 @@ of it to finish first.
 The deadline does **not** cover `New` itself. The vocabulary preflight runs the trusted, pinned
 module and is bounded only by the context you pass to `New`, which is also what bounds a
 `WithModuleURL` or `WithModuleRelease` download.
+
+## Log and result: `WithLogLimit`, `WithResultLimit`
+
+These bound what one job can make the host hold. A damaged or hostile file can make the engine
+log many times its own size.
+
+| | `WithLogLimit` | `WithResultLimit` |
+|---|---|---|
+| **Bounds** | `Result.Stderr` | `Result.Stdout` |
+| **Default** | 1 MiB | 64 MiB |
+| **Past the limit** | the start and the end are kept, half the limit each, with a line saying how many bytes were dropped | the call returns `ErrResultTooLarge`, because shortened JSON is no use |
+| **Disable** | `WithLogLimit(0)` | `WithResultLimit(0)` |
+| **Applies to** | the WASM and native backends | the WASM and native backends |
+
+A result comes near 64 MiB only when an analysis filter reports on every frame of a very long
+file.
 
 ## Download options for `WithModuleURL`
 

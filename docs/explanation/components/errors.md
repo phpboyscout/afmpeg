@@ -46,6 +46,11 @@ discarded when it ends, so the job would report success and keep nothing. It cov
 frames job's `Path` and the `hls_segment_filename` option. Write to another path instead. The native
 backend writes to `/tmp` in the filesystem you pass, so it doesn't return this.
 
+### `ErrResultTooLarge`
+
+Returned by `Run`, `RunJob`, `Probe` and `Frames` when the engine's result passes the
+`WithResultLimit` limit. Shortened JSON can't be parsed, so there is no `Result` to look at.
+
 ## Convention
 
 - A **non-zero ffmpeg exit is not a Go error by itself**: `Run` returns a `Result`

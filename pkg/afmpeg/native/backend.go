@@ -1,7 +1,6 @@
 package native
 
 import (
-	"bytes"
 	"context"
 	"log/slog"
 	"net"
@@ -13,6 +12,7 @@ import (
 	"github.com/spf13/afero"
 	"gitlab.com/phpboyscout/go/errors"
 
+	"gitlab.com/phpboyscout/afmpeg/internal/capture"
 	"gitlab.com/phpboyscout/afmpeg/pkg/afmpeg"
 )
 
@@ -181,26 +181,35 @@ func (b *Backend) execDriver(ctx context.Context, sockPath string, args []string
 
 	cmd.Env = append(os.Environ(), socketEnv+"="+sockPath)
 
-	var stdout, stderr bytes.Buffer
+	limits := capture.LimitsFrom(ctx)
+	stdout, stderr := capture.NewResult(limits.Result), capture.NewLog(limits.Log)
 
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
 
 	if err := cmd.Start(); err != nil {
 		return nil, errors.Wrap(err, "native: start driver")
 	}
 
-	return &execProc{cmd: cmd, stdout: &stdout, stderr: &stderr}, nil
+	return &execProc{cmd: cmd, stdout: stdout, stderr: stderr}, nil
 }
 
 // execProc adapts an exec.Cmd to the driver interface.
 type execProc struct {
-	cmd            *exec.Cmd
-	stdout, stderr *bytes.Buffer
+	cmd    *exec.Cmd
+	stdout *capture.Result
+	stderr *capture.Log
 }
 
 func (p *execProc) wait() (int, string, string, error) {
 	err := p.cmd.Wait()
+
+	// Checked first, because Wait reports the refused write only for a driver that
+	// then exits 0.
+	stdout, rerr := p.stdout.Text()
+	if rerr != nil {
+		return 0, "", "", rerr //nolint:wrapcheck // afmpeg.ErrResultTooLarge
+	}
 
 	// A non-zero exit is a normal Result, not a host error; only a non-exit failure
 	// (couldn't reap, killed by our own context, …) is surfaced as an error.
@@ -209,5 +218,5 @@ func (p *execProc) wait() (int, string, string, error) {
 		return 0, "", "", errors.Wrap(err, "native: wait for driver")
 	}
 
-	return p.cmd.ProcessState.ExitCode(), p.stdout.String(), p.stderr.String(), nil
+	return p.cmd.ProcessState.ExitCode(), stdout, p.stderr.String(), nil
 }

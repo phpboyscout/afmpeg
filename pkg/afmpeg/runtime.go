@@ -9,6 +9,8 @@ import (
 
 	"github.com/spf13/afero"
 	"gitlab.com/phpboyscout/go/errors"
+
+	"gitlab.com/phpboyscout/afmpeg/internal/capture"
 )
 
 const (
@@ -43,6 +45,10 @@ const (
 // module is never embedded, so a WithModule* option is mandatory (spec 0004 D-C).
 var ErrNoModule = errors.NewSentinel("afmpeg.no_module", "afmpeg: no wasm module configured (use WithModuleRelease, WithModuleURL, WithModuleFile, WithModuleBytes, or WithModuleFS)")
 
+// ErrResultTooLarge is returned when a job's result passes the WithResultLimit
+// limit.
+var ErrResultTooLarge = capture.ErrResultTooLarge
+
 // Runtime drives an engine backend behind a stable API. Build it once with New —
 // compiling the wasm module (the default backend) is the expensive step — and
 // reuse it. Run serialises invocations: one at a time per Runtime (spec 0004
@@ -65,6 +71,8 @@ type Runtime struct {
 	// timeout is the default per-invocation deadline imposed by Run when the
 	// caller's context carries none (spec 0027 §4B). Zero disables it.
 	timeout time.Duration
+
+	capture capture.Limits
 }
 
 // Result is the outcome of a Run: the exit code and the module's captured stdout
@@ -135,6 +143,7 @@ type config struct {
 	backend          Backend // non-nil → a WithBackend override replaces the wasm default
 	memoryLimitBytes int
 	timeout          time.Duration
+	capture          capture.Limits
 }
 
 // Option configures a Runtime at construction.
@@ -219,6 +228,28 @@ func WithTimeout(d time.Duration) Option {
 	}
 }
 
+// WithLogLimit sets how many bytes of the engine's log Result.Stderr keeps on any
+// backend. A longer log keeps its start and its end, with a line between them
+// saying how much was dropped. The default is 1 MiB; WithLogLimit(0) keeps it all.
+func WithLogLimit(bytes int) Option {
+	return func(c *config) error {
+		c.capture.Log = bytes
+
+		return nil
+	}
+}
+
+// WithResultLimit sets the largest Result.Stdout accepted on any backend. A job
+// whose result is larger returns ErrResultTooLarge. The default is 64 MiB;
+// WithResultLimit(0) removes the limit.
+func WithResultLimit(bytes int) Option {
+	return func(c *config) error {
+		c.capture.Result = bytes
+
+		return nil
+	}
+}
+
 // resolveConfig applies the options over the hardened defaults and resolves the
 // module source (a deferred fetch is run with New's context), returning a config
 // whose module bytes are ready to compile or ErrNoModule if none was supplied.
@@ -226,6 +257,7 @@ func resolveConfig(ctx context.Context, opts []Option) (*config, error) {
 	cfg := &config{
 		memoryLimitBytes: defaultMemoryLimitBytes,
 		timeout:          defaultTimeout,
+		capture:          capture.Limits{Log: capture.DefaultLogBytes, Result: capture.DefaultResultBytes},
 	}
 
 	for _, opt := range opts {
@@ -274,7 +306,7 @@ func New(ctx context.Context, opts ...Option) (*Runtime, error) {
 		}
 	}
 
-	runtime := &Runtime{backend: be, sem: make(chan struct{}, 1), timeout: cfg.timeout}
+	runtime := &Runtime{backend: be, sem: make(chan struct{}, 1), timeout: cfg.timeout, capture: cfg.capture}
 
 	// Fail loudly now if the module is a gated ffmpeg-wasi engine too old for the
 	// vocabulary this afmpeg emits, rather than silently dropping new fields at
@@ -380,7 +412,7 @@ func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (Result,
 		args = withProgressRequested(args)
 	}
 
-	return r.backend.Invoke(ctx, fs, args...)
+	return r.backend.Invoke(capture.WithLimits(ctx, r.capture), fs, args...)
 }
 
 // Probe reports a media file's container/stream info over the fs bridge, via the

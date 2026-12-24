@@ -39,7 +39,7 @@ type Result struct {
 |---|---|
 | `ExitCode` | The engine's process exit status. `0` is success. |
 | `Stdout` | The engine's structured JSON result. Parse it with `ParseResult` for a process job; `Probe` and `Frames` parse it for you. |
-| `Stderr` | The engine's log, captured in full. This is where a failure explains itself. |
+| `Stderr` | The engine's log. This is where a failure explains itself. Past 1 MiB it keeps the start and the end, with a line between them saying how much was dropped ([`WithLogLimit`](runtime-options.md#log-and-result-withloglimit-withresultlimit)). |
 
 ## ProcessResult
 
