@@ -39,7 +39,8 @@ const (
 // software-codec batch — Opus/MP3/Vorbis/WebP/VP8-9 + subtitles, at native speed) or
 // ProfileFull (intermediate + the heavy native-only encoders — SVT-AV1 in both
 // variants, x265/HEVC in gpl). Full is native-only, so this is the only way to reach
-// it. Defaults to ProfileLean.
+// it. Defaults to ProfileLean. A cache that another user could change is refused,
+// unless afmpeg.WithReleaseSharedDriverCache allows it.
 //
 //	rt, err := afmpeg.New(ctx, afmpeg.WithBackend(
 //	    must(native.NewFromRelease(ctx, "n9.1.0-1", afmpeg.VariantGPL,
@@ -54,6 +55,13 @@ func NewFromRelease(ctx context.Context, tag string, variant afmpeg.Variant, opt
 		return nil, err
 	}
 
+	shared := afmpeg.ResolveReleaseSharedDriverCache(opts...)
+	if !shared {
+		if err := checkPrivate(driverCacheDir(), os.Geteuid()); err != nil {
+			return nil, err
+		}
+	}
+
 	asset := driverAsset(variant, profile)
 
 	data, _, err := fetchReleaseAsset(ctx, tag, asset, driverProvKey(variant, profile), opts...)
@@ -61,7 +69,7 @@ func NewFromRelease(ctx context.Context, tag string, variant afmpeg.Variant, opt
 		return nil, errors.Wrapf(err, "native: acquire driver %s", asset)
 	}
 
-	path, err := cacheDriver(asset, data)
+	path, err := cacheDriver(asset, data, shared)
 	if err != nil {
 		return nil, err
 	}
@@ -94,30 +102,49 @@ func driverProvKey(variant afmpeg.Variant, profile afmpeg.Profile) string {
 	return fmt.Sprintf("driver-%s-%s-%s%s", runtime.GOOS, runtime.GOARCH, profileInfix(profile), variant)
 }
 
-// cacheDriver writes the already-verified driver bytes to a content-addressed
-// executable under the user cache dir and returns its path, reusing an intact
-// cached copy on a repeat load.
-func cacheDriver(asset string, data []byte) (string, error) {
-	sum := sha256.Sum256(data)
+const allowIt = "pass afmpeg.WithReleaseSharedDriverCache if you trust every user here"
 
+func driverCacheDir() string {
 	base, err := os.UserCacheDir()
 	if err != nil {
 		base = os.TempDir()
 	}
 
-	dir := filepath.Join(base, "afmpeg", "native-driver")
+	return filepath.Join(base, "afmpeg", "native-driver")
+}
+
+// cacheDriver writes the already-verified driver bytes to a content-addressed
+// executable under the user cache dir and returns its path, reusing an intact
+// cached copy on a repeat load. shared accepts a cache that other users can change.
+func cacheDriver(asset string, data []byte, shared bool) (string, error) {
+	sum, dir := sha256.Sum256(data), driverCacheDir()
+
 	if err := os.MkdirAll(dir, driverExecPerm); err != nil { //nolint:gosec // a driver dir must be traversable
 		return "", errors.Wrap(err, "native: cache dir")
+	}
+
+	if !shared {
+		if err := checkPrivate(dir, os.Geteuid()); err != nil {
+			return "", err
+		}
 	}
 
 	path := filepath.Join(dir, asset+"-"+hex.EncodeToString(sum[:shaTagBytes]))
 
 	// Reuse an intact cached copy (the bytes are already signature-verified).
-	if existing, rerr := os.ReadFile(path); rerr == nil && sha256.Sum256(existing) == sum { //nolint:gosec // path is content-addressed in our cache
+	existing, err := os.ReadFile(path) //nolint:gosec // path is content-addressed in our cache
+	intact := err == nil && sha256.Sum256(existing) == sum
+
+	if intact && (shared || ownFile(path, os.Geteuid())) {
 		return path, nil
 	}
 
 	if err := atomicfile.Write(path, data, driverExecPerm); err != nil {
+		if intact {
+			return "", errors.Wrapf(err, "native: driver cache: %q is not a file that only you can change, "+
+				"and it can't be replaced; %s", path, allowIt)
+		}
+
 		return "", errors.Wrap(err, "native: cache driver")
 	}
 

@@ -212,6 +212,7 @@ Other things this path enforces, none of them configurable:
 | `WithReleaseBaseURL(url)` | `https://pkg.phpboyscout.uk/ffmpeg-wasi` | Fetch from a mirror or internal store. The signature is over content, so the URL is untrusted input and verification is unchanged. |
 | `WithReleaseBundleDir(dir)` | online | Verify a local directory of pre-fetched assets instead of downloading. Air-gapped. |
 | `WithReleaseCacheDir(dir)` | `os.UserCacheDir()/afmpeg` | Where the verified module is cached. |
+| `WithReleaseSharedDriverCache()` | off | Lets `native.NewFromRelease` keep the driver in a [directory other users could change](release-artifacts.md#where-verified-bytes-are-cached). No effect on a module. |
 | `WithReleaseHTTPClient(c)` | `http.DefaultClient` | Client for the release assets *and* the WKD key fetch. |
 | `WithReleaseWKDEmail(email)` | `ffmpeg-wasi-release-v2@phpboyscout.uk` | The Web Key Directory identity the embedded key is cross-checked against. `""` disables the cross-check. |
 

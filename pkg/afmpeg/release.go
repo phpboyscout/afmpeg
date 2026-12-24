@@ -35,6 +35,8 @@ type releaseConfig struct {
 	profile   Profile // capability profile; "" defaults to ProfileLean
 	provOut   *Provenance
 
+	sharedDriverCache bool
+
 	// keys are armored OpenPGP public keys; nil → afmpeg's embedded set (tests
 	// inject their own).
 	keys [][]byte
@@ -97,6 +99,26 @@ func ResolveReleaseProfile(opts ...ReleaseOption) (Profile, error) {
 	default:
 		return "", errors.Newf("afmpeg: unknown profile %q (want %q, %q or %q)", rc.profile, ProfileLean, ProfileIntermediate, ProfileFull)
 	}
+}
+
+// WithReleaseSharedDriverCache lets native.NewFromRelease keep its driver where
+// other users could change it, which it refuses by default. Whoever can write there
+// can run their own program as you, so use it only where every user is trusted, such
+// as a container that runs nothing else. It has no effect on a module.
+func WithReleaseSharedDriverCache() ReleaseOption {
+	return func(c *releaseConfig) { c.sharedDriverCache = true }
+}
+
+// ResolveReleaseSharedDriverCache reports whether opts include
+// [WithReleaseSharedDriverCache], for the native backend, as
+// [ResolveReleaseProfile] does for the profile.
+func ResolveReleaseSharedDriverCache(opts ...ReleaseOption) bool {
+	rc := &releaseConfig{}
+	for _, opt := range opts {
+		opt(rc)
+	}
+
+	return rc.sharedDriverCache
 }
 
 // WithReleaseHTTPClient overrides the HTTP client used to fetch the release (and,

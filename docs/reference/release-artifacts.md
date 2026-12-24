@@ -143,13 +143,24 @@ their way in, and the executable copy is written under `native-driver`.
 On Linux `os.UserCacheDir()` is `~/.cache`, so a module lands at
 `~/.cache/afmpeg/<sha256>.wasm`.
 
-Both caches are content-addressed, which is what makes them safe: a cache entry is re-checked
-against its expected digest on read, so a corrupted or tampered file is discarded and re-fetched
-rather than executed. Cache **writes** are best-effort: a read-only cache directory costs you a
-download next time, it does not fail the run.
+Both caches are content-addressed: an entry is re-checked against its expected digest when it is
+loaded, and one that doesn't match is replaced. For the driver that is once, in `NewFromRelease`,
+and not before each run. **Writes** to the download cache are best-effort: a read-only directory
+costs you a download next time, it does not fail the run. The driver's own directory must be
+writable, unless it already holds a copy that can be used.
 
 If `os.UserCacheDir()` fails, module caching fails with `afmpeg: resolve cache dir`, while the
 native driver falls back to `os.TempDir()`.
+
+`NewFromRelease` returns an error, before it downloads anything, if the driver's directory belongs
+to another user (root aside) or can be written by one. The same goes for every directory on the way
+to it, those a link leads through included. Two open directories are accepted above it: a sticky
+one, such as `/tmp`, and one open only to its owner's private group (a group with the same number as
+the owner).
+
+`WithReleaseSharedDriverCache()` turns that check off. Anyone who can write to the directory can
+then run their own program as your user, so use it only where you trust every user. A container
+that runs nothing but your program, with its cache on a volume open to everyone, is the usual case.
 
 ## Which engine versions does this afmpeg accept?
 

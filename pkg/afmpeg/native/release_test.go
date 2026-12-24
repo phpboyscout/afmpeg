@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"testing"
@@ -62,7 +63,7 @@ func TestCacheDriver_writesExecutableAndReuses(t *testing.T) {
 
 	data := []byte("\x7fELF fake driver")
 
-	p, err := cacheDriver("ffmpeg-wasi-driver-test", data)
+	p, err := cacheDriver("ffmpeg-wasi-driver-test", data, false)
 	if err != nil {
 		t.Fatalf("cacheDriver: %v", err)
 	}
@@ -81,7 +82,7 @@ func TestCacheDriver_writesExecutableAndReuses(t *testing.T) {
 	}
 
 	// A repeat with the same bytes reuses the same path.
-	if p2, err := cacheDriver("ffmpeg-wasi-driver-test", data); err != nil || p2 != p {
+	if p2, err := cacheDriver("ffmpeg-wasi-driver-test", data, false); err != nil || p2 != p {
 		t.Fatalf("reuse: p2=%q err=%v, want %q", p2, err, p)
 	}
 }
@@ -109,7 +110,7 @@ func TestCacheDriver_simultaneousFirstStarts(t *testing.T) {
 
 		for range starters {
 			wg.Go(func() {
-				p, err := cacheDriver("driver", data)
+				p, err := cacheDriver("driver", data, false)
 				if err != nil {
 					t.Errorf("cacheDriver: %v", err)
 
@@ -251,5 +252,24 @@ func TestNewFromRelease_fetchError(t *testing.T) {
 
 	if _, err := NewFromRelease(context.Background(), "n8.1.2-7", afmpeg.VariantGPL); !errors.Is(err, sentinel) {
 		t.Fatalf("want the fetch error surfaced, got %v", err)
+	}
+}
+
+func TestCacheDriver_refusesADirectoryOthersCanWrite(t *testing.T) {
+	for _, shared := range []string{"afmpeg", "afmpeg/native-driver"} {
+		base := t.TempDir()
+		t.Setenv("XDG_CACHE_HOME", base)
+
+		if _, err := cacheDriver("drv", []byte("x"), false); err != nil {
+			t.Fatalf("a private cache: %v", err)
+		}
+
+		if err := os.Chmod(filepath.Join(base, shared), 0o777); err != nil { //nolint:gosec // the fault under test
+			t.Fatal(err)
+		}
+
+		if _, err := cacheDriver("drv", []byte("x"), false); err == nil {
+			t.Errorf("%s is open to everyone and was accepted", shared)
+		}
 	}
 }

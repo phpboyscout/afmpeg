@@ -59,6 +59,11 @@ as for a `.wasm`. All the [`WithModuleRelease` options](obtain-a-module.md) appl
 (`WithReleaseBaseURL` for a mirror, `WithReleaseBundleDir` for air-gapped verification,
 `WithReleaseCacheDir`, `WithReleaseHTTPClient`, `WithReleaseWKDEmail`).
 
+If `NewFromRelease` says the driver cache can be written by other users, or belongs to one, set
+`XDG_CACHE_HOME` to a directory of your own. Where you can't, as in a container whose only volume
+is open to everyone, pass `afmpeg.WithReleaseSharedDriverCache()`, but only if you trust every user
+who can write there.
+
 ### Profiles: lean, intermediate, or full
 
 The native driver ships in all three [capability
