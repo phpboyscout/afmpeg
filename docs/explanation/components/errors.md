@@ -38,6 +38,14 @@ name the requested variant/profile; its signature and checksums are valid, but t
 `variants` entry is absent or points at a different module file. The module is not
 run. Callers match with `errors.Is(err, afmpeg.ErrProvenanceMismatch)`.
 
+### `ErrScratchOutput`
+
+Returned by the WebAssembly backend, before a job starts, when its output is under `/tmp`.
+[`/tmp` is private to the job](../../reference/guest-filesystem.md#synthetic-locations) there and
+discarded when it ends, so the job would report success and keep nothing. It covers an output's `Path`, a
+frames job's `Path` and the `hls_segment_filename` option. Write to another path instead. The native
+backend writes to `/tmp` in the filesystem you pass, so it doesn't return this.
+
 ## Convention
 
 - A **non-zero ffmpeg exit is not a Go error by itself**: `Run` returns a `Result`

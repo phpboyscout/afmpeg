@@ -71,6 +71,10 @@ func (b *wasmBackend) Close(ctx context.Context) error {
 // stdout and stderr into a Result. The module name is cleared so the compiled
 // module can be instantiated repeatedly across calls.
 func (b *wasmBackend) Invoke(ctx context.Context, fs afero.Fs, args ...string) (Result, error) {
+	if err := refuseScratchOutput(args); err != nil {
+		return Result{}, err
+	}
+
 	mount, err := mountConfig(fs, progressSinkFrom(ctx))
 	if err != nil {
 		return Result{}, err
