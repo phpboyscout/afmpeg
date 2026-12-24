@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"runtime"
+	"sync"
 	"testing"
 
 	"gitlab.com/phpboyscout/afmpeg/pkg/afmpeg"
@@ -81,6 +83,46 @@ func TestCacheDriver_writesExecutableAndReuses(t *testing.T) {
 	// A repeat with the same bytes reuses the same path.
 	if p2, err := cacheDriver("ffmpeg-wasi-driver-test", data); err != nil || p2 != p {
 		t.Fatalf("reuse: p2=%q err=%v, want %q", p2, err, p)
+	}
+}
+
+// Callers that start together on an empty cache must each get a driver they can run
+// (afmpeg#25).
+func TestCacheDriver_simultaneousFirstStarts(t *testing.T) {
+	// This test binary stands in for the driver: a real executable of about its size.
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(exe) //nolint:gosec // our own binary
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const rounds, starters = 5, 4
+
+	for range rounds {
+		t.Setenv("XDG_CACHE_HOME", t.TempDir())
+
+		var wg sync.WaitGroup
+
+		for range starters {
+			wg.Go(func() {
+				p, err := cacheDriver("driver", data)
+				if err != nil {
+					t.Errorf("cacheDriver: %v", err)
+
+					return
+				}
+
+				if err := exec.CommandContext(t.Context(), p, "-test.run=^$").Run(); err != nil { //nolint:gosec // p is our cache path
+					t.Errorf("run: %v", err)
+				}
+			})
+		}
+
+		wg.Wait()
 	}
 }
 

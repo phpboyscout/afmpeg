@@ -11,6 +11,7 @@ import (
 
 	"gitlab.com/phpboyscout/go/errors"
 
+	"gitlab.com/phpboyscout/afmpeg/internal/atomicfile"
 	"gitlab.com/phpboyscout/afmpeg/pkg/afmpeg"
 )
 
@@ -116,7 +117,7 @@ func cacheDriver(asset string, data []byte) (string, error) {
 		return path, nil
 	}
 
-	if err := os.WriteFile(path, data, driverExecPerm); err != nil { //nolint:gosec // the driver must be executable
+	if err := atomicfile.Write(path, data, driverExecPerm); err != nil {
 		return "", errors.Wrap(err, "native: cache driver")
 	}
 
