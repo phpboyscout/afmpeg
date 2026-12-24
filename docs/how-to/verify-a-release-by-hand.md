@@ -17,7 +17,7 @@ confirming the chain yourself. It mirrors exactly what afmpeg does (spec
 Set the release you want:
 
 ```sh
-TAG=n9.0.1-8
+TAG=n9.1.0-1
 BASE="https://pkg.phpboyscout.uk/ffmpeg-wasi/$TAG"
 ```
 
@@ -67,9 +67,10 @@ curl -fsSLO "$BASE/checksums.txt.sig"
 gpg --verify checksums.txt.sig checksums.txt
 ```
 
-A current release is signed by **both** keys, so `gpg` reports two signatures, and expect a
-`Good signature from "ffmpeg-wasi Release Signing <ffmpeg-wasi-release-v2@phpboyscout.uk>"` for
-each. (`gpg` may add a "not certified with a trusted signature" web-of-trust warning; that is
+Expect a `Good signature from "ffmpeg-wasi Release Signing <ffmpeg-wasi-release-v2@phpboyscout.uk>"`
+made by the second key above. That key alone signs every release since `n9.0.1-8`. Releases up to
+`n9.0.1-6` can carry the first key's signature, alone or beside the second's.
+(`gpg` may add a "not certified with a trusted signature" web-of-trust warning; that is
 about *your* local trust DB, not the cryptographic validity; the fingerprint check in step 1 is
 the trust decision.)
 
