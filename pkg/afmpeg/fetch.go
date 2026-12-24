@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"io"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -115,12 +116,12 @@ func download(ctx context.Context, fc *fetchConfig, rawURL string) ([]byte, erro
 	//nolint:gosec // the module URL is caller-supplied by design (spec 0004 D-C)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return nil, errors.Wrapf(err, "afmpeg: build request for %s", what)
+		return nil, errors.New("afmpeg: the download URL is not valid") // err quotes it, credentials and all
 	}
 
 	resp, err := fc.client.Do(req)
 	if err != nil {
-		return nil, errors.Wrapf(err, "afmpeg: download %s", what)
+		return nil, errors.Wrapf(withoutURL(err), "afmpeg: download %s", what)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -146,11 +147,54 @@ func download(ctx context.Context, fc *fetchConfig, rawURL string) ([]byte, erro
 	return module, nil
 }
 
+// withoutURL is why a download failed, without the URL that net/http puts in the
+// error. describeURL has already named the download.
+func withoutURL(err error) error {
+	// A transport that uses another client adds a url.Error of its own.
+	for ue := (*url.Error)(nil); errors.As(err, &ue); {
+		// After a redirect this is the address it led to, not the caller's.
+		if u, perr := url.Parse(ue.URL); perr != nil || splitCredentials(u) {
+			return &unsaidError{err}
+		}
+
+		err = ue.Err
+	}
+
+	// These two quote what the server sent, and net/http has no type for the first.
+	if strings.HasPrefix(err.Error(), "failed to parse Location header") {
+		return errors.New("it was redirected to an address that can't be read")
+	}
+
+	if bad := textproto.ProtocolError(""); errors.As(err, &bad) {
+		return errors.New("the answer has a header that can't be read")
+	}
+
+	return err
+}
+
+// splitCredentials reports whether u has an "@" after its host. An unescaped "/",
+// "?" or "#" in a user name or password leaves one there, and then no part of u can
+// be trusted to be what it is called, the host included.
+func splitCredentials(u *url.URL) bool {
+	return strings.Contains(u.Opaque+u.EscapedPath()+u.RawQuery+u.EscapedFragment(), "@")
+}
+
+// unsaidError stands in for a cause that may name part of a password. errors.Is
+// still finds the cause.
+type unsaidError struct{ cause error }
+
+func (*unsaidError) Error() string {
+	return "it failed, and the address, or one it redirects to, has an @ after its host: " +
+		"escape any /, ? or # in the user name or password"
+}
+
+func (e *unsaidError) Unwrap() error { return e.cause }
+
 // describeURL names a download in an error. The query and userinfo are dropped
 // because a caller-supplied mirror URL can carry credentials in either.
 func describeURL(rawURL string) string {
 	u, err := url.Parse(rawURL)
-	if err != nil {
+	if err != nil || splitCredentials(u) {
 		return "asset"
 	}
 

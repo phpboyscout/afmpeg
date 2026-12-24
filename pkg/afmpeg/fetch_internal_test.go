@@ -7,10 +7,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -220,5 +222,62 @@ func TestCacheKey(t *testing.T) {
 
 	if cacheKey("https://a", "") == cacheKey("https://b", "") {
 		t.Fatal("distinct URLs should yield distinct cache keys")
+	}
+}
+
+func TestDownload_AnAnswerThatCannotBeReadIsNotQuoted(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct{ location, want string }{
+		"an address that doesn't parse":  {"http://bad host/?sig=hunter2", "redirected to an address"},
+		"a control byte in the header":   {"/new?sig=hunter2\x01", "a header that can't be read"},
+		"an address cut short":           {"http://hunter2:/pw@127.0.0.1:1/new", "one it redirects to"},
+		"an address that doesn't answer": {"http://127.0.0.1:1/new?sig=hunter2", "refused"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// net/http's own server would tidy the header, so this writes it raw.
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				conn, _, err := http.NewResponseController(w).Hijack()
+				if err != nil {
+					t.Error(err)
+
+					return
+				}
+				defer func() { _ = conn.Close() }()
+
+				_, _ = io.WriteString(conn, "HTTP/1.1 302 Found\r\nLocation: "+tc.location+"\r\nContent-Length: 0\r\n\r\n")
+			}))
+			t.Cleanup(srv.Close)
+
+			_, err := download(t.Context(), &fetchConfig{client: srv.Client()}, srv.URL)
+			if err == nil || strings.Contains(err.Error(), "hunter2") || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want one with %q and no secret", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestDescribeURL(t *testing.T) {
+	t.Parallel()
+
+	for raw, want := range map[string]string{ //nolint:gosec // G101: made-up passwords
+		"https://example.invalid/m.wasm":                      "https://example.invalid/m.wasm",
+		"https://user:pw@example.invalid:8443/m.wasm?sig=x#y": "https://example.invalid:8443/m.wasm",
+		"https://user:p@w@example.invalid/m.wasm":             "https://example.invalid/m.wasm",
+		"https://example.invalid/%40scope/m.wasm":             "https://example.invalid/@scope/m.wasm",
+		"https://example.invalid/@scope/m.wasm":               "asset",
+		"https://example.invalid/m.wasm?sig=a@b":              "asset",
+		"https://user:/pw@example.invalid/m.wasm":             "asset",
+		"https://user:?pw@example.invalid/m.wasm":             "asset",
+		"https://user:#pw@example.invalid/m.wasm":             "asset",
+		"https://us/er:pw@example.invalid/m.wasm":             "asset",
+		"https:user:pw@example.invalid/m.wasm":                "asset",
+		"https://user:pw/x@example.invalid/m.wasm":            "asset",
+	} {
+		if got := describeURL(raw); got != want {
+			t.Errorf("describeURL(%q) = %q, want %q", raw, got, want)
+		}
 	}
 }

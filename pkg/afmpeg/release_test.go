@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rsa"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -195,6 +196,51 @@ func TestFetchRelease(t *testing.T) {
 
 		if msg := err.Error(); !strings.Contains(msg, srv.URL+"/n8.1.2-4/provenance.json") || strings.Contains(msg, "hunter2") {
 			t.Fatalf("the error should name the asset URL and drop its query: %v", err)
+		}
+	})
+
+	t.Run("no download error repeats a secret in the URL", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		nested := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			return http.DefaultClient.Get(r.URL.String()) //nolint:wrapcheck,gosec // the case under test
+		})}
+
+		for _, client := range []*http.Client{http.DefaultClient, nested} {
+			for _, u := range []string{
+				"http://user:hunter2@127.0.0.1:1/m.wasm?sig=hunter2",
+				"http://user:hunter2@exa mple/x",
+				"http://127.0.0.1:1/hunter2@example.invalid/m.wasm",
+				"http://127.0.0.1:1?hunter2@example.invalid/m.wasm",
+				"http://127.0.0.1:1#hunter2@example.invalid/m.wasm",
+				"http://user:x@127.0.0.1:1/hunter2@example.invalid/m.wasm",
+				"http://127.0.0.1:/hunter2@example.invalid/m.wasm",
+				"http://127.0.0.1:?hunter2@example.invalid/m.wasm",
+				"http://127.0.0.1:#hunter2@example.invalid/m.wasm",
+				"http://127.0.0.1/x:hunter2@example.invalid/m.wasm",
+			} {
+				_, err := download(context.Background(), &fetchConfig{client: client}, u)
+				if err == nil || strings.Contains(fmt.Sprintf("%+v", err), "hunter2") {
+					t.Errorf("%s: the error should leave the secret out: %v", u, err)
+				}
+
+				if split := strings.Contains(u, "invalid"); split && strings.Contains(fmt.Sprintf("%+v", err), "127.0.0.1") {
+					t.Errorf("%s: the error should leave out the user name and the start of the password: %v", u, err)
+				}
+			}
+		}
+
+		_, err := download(ctx, &fetchConfig{client: http.DefaultClient}, "http://127.0.0.1:1/x@example.invalid/m.wasm")
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("err = %v, want its cause still matchable", err)
+		}
+
+		_, err = download(ctx, &fetchConfig{client: http.DefaultClient}, "http://127.0.0.1:1/m.wasm")
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("err = %v, want its cause still matchable", err)
 		}
 	})
 
@@ -448,6 +494,10 @@ func TestResolveTrust_embeddedDefault(t *testing.T) {
 		t.Fatal("embedded keys produced an empty trust set")
 	}
 }
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // wkdRoundTripper serves one fixed body for any request (the WKD fetch), or an
 // error to simulate an outage — so the cross-check can be driven without the
