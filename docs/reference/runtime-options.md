@@ -27,6 +27,7 @@ a progress channel) rides on the context you pass to `Run`/`RunJob`/`Probe`/`Fra
 | `WithTimeout` | **1 hour** per invocation | `WithTimeout(0)` |
 | `WithLogLimit` | **1 MiB** of the engine's log | `WithLogLimit(0)` |
 | `WithResultLimit` | **64 MiB** of result JSON | `WithResultLimit(0)` |
+| `WithOutputLimit` | **64 GiB** written per job | `WithOutputLimit(0)` |
 | module source | none, so `New` returns `ErrNoModule` | one is mandatory |
 | `WithBackend` | the sandboxed WASM backend (wazero) | — |
 | `WithReleaseProfile` | `ProfileLean` | — |
@@ -78,6 +79,7 @@ Pass one. Passing two is a silent choice, not a rejected one.
 - **`WithMemoryLimit` has no effect**: the cap is a wazero runtime setting, and there is no
   wazero runtime. A native driver is an ordinary subprocess bounded by the operating system;
 - **`WithTimeout` still applies**: the deadline is imposed by `Run`, above the backend seam;
+- **`WithOutputLimit` still applies** to every file the job writes;
 - **`WithLogLimit` and `WithResultLimit` still apply** to the native backend. A backend of your
   own captures its output its own way.
 
@@ -143,6 +145,30 @@ log many times its own size.
 
 A result comes near 64 MiB only when an analysis filter reports on every frame of a very long
 file.
+
+## Output: `WithOutputLimit`
+
+Caps how many bytes one job may write, across all its files, `/tmp` included.
+
+| | |
+|---|---|
+| **Default** | 64 GiB |
+| **Counts** | how far each file is extended. A seek past the end counts the gap, because an in-memory filesystem allocates it. Rewriting bytes already there is free, and deleting or replacing a file gives nothing back |
+| **Past the limit** | the write fails and the call returns `ErrOutputTooLarge`. The files written so far are left in place |
+| **Disable** | `WithOutputLimit(0)` |
+| **Applies to** | every backend |
+
+The default suits output going to disk or object storage. **With a `MemMapFs`, set it below your
+free memory.**
+
+## Native driver options
+
+These are `native.Option` values, for `native.New`, or for `Configure` on the backend that
+`native.NewFromRelease` returns.
+
+| Option | Default when omitted | |
+|---|---|---|
+| `WithSessionLimit` | **256** files open at once per job | A job that opens more returns an error naming the option. `WithSessionLimit(0)` removes the limit |
 
 ## Download options for `WithModuleURL`
 

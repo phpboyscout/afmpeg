@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 
 	"github.com/spf13/afero"
 	"gitlab.com/phpboyscout/go/errors"
@@ -29,6 +30,8 @@ type Backend struct {
 	spawn  spawnFunc // seam for tests; defaults to execDriver
 	logger *slog.Logger
 
+	sessionLimit int
+
 	sandbox sandboxReport
 }
 
@@ -46,15 +49,29 @@ func WithNativeBinary(path string) Option {
 	return func(b *Backend) { b.binary = path }
 }
 
+// WithSessionLimit sets how many files one job may hold open at once. A job that
+// opens more fails with an error saying so. The default is 256; zero or less
+// removes the limit.
+func WithSessionLimit(n int) Option {
+	return func(b *Backend) { b.sessionLimit = n }
+}
+
 // New builds a native Backend from the given options.
 func New(opts ...Option) *Backend {
-	b := &Backend{}
-	for _, o := range opts {
-		o(b)
-	}
+	b := (&Backend{sessionLimit: defaultSessionLimit}).Configure(opts...)
 
 	if b.spawn == nil {
 		b.spawn = b.execDriver
+	}
+
+	return b
+}
+
+// Configure applies more options to b and returns it, for a Backend that came from
+// [NewFromRelease]. Call it before the first job.
+func (b *Backend) Configure(opts ...Option) *Backend {
+	for _, o := range opts {
+		o(b)
 	}
 
 	return b
@@ -112,6 +129,11 @@ func (b *Backend) invoke(ctx context.Context, fs afero.Fs, args ...string) (afmp
 	// Wait after the accept loop ends) so there is no Add/Wait race with Invoke.
 	served := make(chan struct{})
 
+	var (
+		active  atomic.Int64
+		refused atomic.Bool
+	)
+
 	go func() {
 		var wg sync.WaitGroup
 
@@ -121,10 +143,20 @@ func (b *Backend) invoke(ctx context.Context, fs afero.Fs, args ...string) (afmp
 				break // listener closed
 			}
 
+			if open := active.Add(1); b.sessionLimit > 0 && open > int64(b.sessionLimit) {
+				refused.Store(true)
+				active.Add(-1)
+
+				_ = conn.Close()
+
+				continue
+			}
+
 			wg.Add(1)
 
 			go func() {
 				defer wg.Done()
+				defer active.Add(-1)
 
 				_ = serveConn(conn, fs)
 			}()
@@ -148,6 +180,11 @@ func (b *Backend) invoke(ctx context.Context, fs afero.Fs, args ...string) (afmp
 	_ = ln.Close() // stop accepting; unblocks the accept loop
 
 	<-served // let in-flight file sessions drain
+
+	if refused.Load() {
+		return afmpeg.Result{}, errors.Newf(
+			"native: the job opened more than %d files at once (raise it with WithSessionLimit)", b.sessionLimit)
+	}
 
 	if werr != nil {
 		return afmpeg.Result{}, werr

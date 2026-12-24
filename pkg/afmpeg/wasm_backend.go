@@ -11,6 +11,7 @@ import (
 	"gitlab.com/phpboyscout/go/errors"
 
 	"gitlab.com/phpboyscout/afmpeg/internal/capture"
+	"gitlab.com/phpboyscout/afmpeg/internal/quota"
 	"gitlab.com/phpboyscout/afmpeg/internal/vfs"
 )
 
@@ -75,7 +76,7 @@ func (b *wasmBackend) Invoke(ctx context.Context, fs afero.Fs, args ...string) (
 		return Result{}, err
 	}
 
-	mount, err := mountConfig(fs, progressSinkFrom(ctx))
+	mount, err := mountConfig(fs, quota.BudgetFrom(ctx), progressSinkFrom(ctx))
 	if err != nil {
 		return Result{}, err
 	}
@@ -116,13 +117,13 @@ func (b *wasmBackend) Invoke(ctx context.Context, fs afero.Fs, args ...string) (
 // mountConfig builds a wazero FSConfig that mounts the vfs bridge over fs at the
 // guest root. When sink is non-nil (a progress-reporting invocation, spec 0032),
 // the bridge also serves /dev/afmpeg-progress as a write-device feeding sink.
-func mountConfig(fs afero.Fs, sink func([]byte)) (wazero.FSConfig, error) {
+func mountConfig(fs afero.Fs, budget *quota.Budget, sink func([]byte)) (wazero.FSConfig, error) {
 	sysCfg, ok := wazero.NewFSConfig().(sysfs.FSConfig)
 	if !ok {
 		return nil, errors.New("afmpeg: wazero FSConfig does not support sys.FS mounts")
 	}
 
-	var opts []vfs.Option
+	opts := []vfs.Option{vfs.WithTmpFs(budget.Limit(afero.NewMemMapFs()))}
 	if sink != nil {
 		opts = append(opts, vfs.WithProgressSink(sink))
 	}

@@ -105,9 +105,10 @@ Being explicit about the edges matters more than the reassurance:
   your process's privileges; the memory cap is a wazero setting and there is no wazero. The
   deadline still applies, because `Run` imposes it above the backend seam. This is the trade you
   accept when you opt in, and it is why WASM stays the default.
-- **They do not bound your filesystem.** A job that writes a very large output fills whatever
-  `afero.Fs` you gave it. With a `MemMapFs` that is host RAM, outside the guest's cap entirely.
-  If the output size is attacker-influenced, bound it yourself.
+- **They bound your filesystem only loosely.** A job may write 64 GiB before it is stopped. With a
+  `MemMapFs` that is host RAM, outside the guest's cap entirely, so set
+  [`WithOutputLimit`](../../reference/runtime-options.md#output-withoutputlimit) below what you
+  have free.
 - **They do not bound CPU.** A job can burn a core for the whole hour before the deadline fires.
 - **They do not make the engine trusted.** They contain a compromised or malfunctioning decode;
   they do not verify that the module is the one you meant to run. That is what

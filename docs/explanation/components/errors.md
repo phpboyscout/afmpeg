@@ -51,6 +51,11 @@ backend writes to `/tmp` in the filesystem you pass, so it doesn't return this.
 Returned by `Run`, `RunJob`, `Probe` and `Frames` when the engine's result passes the
 `WithResultLimit` limit. Shortened JSON can't be parsed, so there is no `Result` to look at.
 
+### `ErrOutputTooLarge`
+
+Returned by `Run`, `RunJob` and `Frames` when a job writes more than the `WithOutputLimit`
+limit. Whatever it had written stays in your filesystem.
+
 ## Convention
 
 - A **non-zero ffmpeg exit is not a Go error by itself**: `Run` returns a `Result`

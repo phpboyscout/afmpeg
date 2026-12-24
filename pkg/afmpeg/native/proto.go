@@ -84,8 +84,18 @@ const (
 	statusOK  = 0
 	statusErr = 1
 
-	// maxFrameBytes caps a single Read/Write frame so a buggy or hostile driver
-	// cannot make the host allocate unboundedly. AVIO buffers are KBs; 64 MiB is
+	// maxFrameBytes caps a single Read/Write frame. AVIO buffers are KBs; 64 MiB is
 	// generous headroom.
 	maxFrameBytes = 64 << 20
+
+	// ioChunkBytes is the most memory one session holds for a frame, because a
+	// driver can announce a full frame on every session and never finish it.
+	ioChunkBytes = 256 << 10
+
+	// maxNameBytes is above any real path, whose limit on Linux is 4096.
+	maxNameBytes = 32 << 10
+
+	// defaultSessionLimit is far above what one job opens: one file per input and
+	// output, and a few more for a segmenting muxer.
+	defaultSessionLimit = 256
 )

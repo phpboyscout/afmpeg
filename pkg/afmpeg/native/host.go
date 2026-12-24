@@ -121,7 +121,7 @@ func readOpen(conn io.Reader) (name string, mode byte, err error) {
 	}
 
 	n := binary.LittleEndian.Uint32(hdr[1:])
-	if n > maxFrameBytes {
+	if n > maxNameBytes {
 		return "", 0, errors.Newf("native: open name length %d exceeds cap", n)
 	}
 
@@ -138,6 +138,10 @@ func readName(conn io.Reader, what string) (string, error) {
 	n, err := readCount(conn)
 	if err != nil {
 		return "", err
+	}
+
+	if n > maxNameBytes {
+		return "", errors.Newf("native: %s name length %d exceeds cap", what, n)
 	}
 
 	buf := make([]byte, n)
@@ -292,7 +296,7 @@ func serveRead(conn io.ReadWriter, file afero.File, agreed byte) error {
 		return err
 	}
 
-	buf := make([]byte, n)
+	buf := make([]byte, min(n, ioChunkBytes)) // a short read is a valid reply
 
 	rn, rerr := file.Read(buf)
 	if rerr != nil && !errors.Is(rerr, io.EOF) {
@@ -329,17 +333,22 @@ func serveWrite(conn io.ReadWriter, file afero.File) error {
 		return err
 	}
 
-	buf := make([]byte, n)
-	if _, e := io.ReadFull(conn, buf); e != nil {
-		return errors.Wrap(e, "native: read write data")
+	buf := make([]byte, min(n, ioChunkBytes))
+
+	for left := n; left > 0; {
+		part := buf[:min(left, ioChunkBytes)]
+		if _, e := io.ReadFull(conn, part); e != nil {
+			return errors.Wrap(e, "native: read write data")
+		}
+
+		if _, werr := file.Write(part); werr != nil {
+			return errors.Wrap(werr, "native: write file")
+		}
+
+		left -= uint32(len(part)) //nolint:gosec // at most ioChunkBytes
 	}
 
-	wn, werr := file.Write(buf)
-	if werr != nil {
-		return errors.Wrap(werr, "native: write file")
-	}
-
-	return writeU32(conn, uint32(wn)) //nolint:gosec // wn ∈ [0,n]
+	return writeU32(conn, n)
 }
 
 func serveSeek(conn io.ReadWriter, file afero.File) error {
