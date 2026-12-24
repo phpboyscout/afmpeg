@@ -170,13 +170,14 @@ no decode and no encode.
 
 ## What `Command.JobSpec()` rejects
 
-Validation happens in Go, before the engine is invoked. Three things fail here:
+Validation happens in Go, before the engine is invoked. Four things fail here:
 
 | Condition | Error |
 |---|---|
 | `Duration` or `End` negative | `output "…": Duration and End must be non-negative` |
 | both `Duration` and `End` set | `output "…": Duration and End are mutually exclusive` |
 | a copied `Map` entry whose input has `SeekAccurate` | `output "…" maps copied stream "…" from an accurate-seek input` |
+| a NUL character in any path, filter or option | `"…" contains a NUL character`. `Run` returns the same error for a spec you write by hand |
 
 Everything else (an unknown codec, a map entry naming a stream that does not exist, a
 filtergraph that will not parse) is the engine's to reject, and comes back as a non-zero

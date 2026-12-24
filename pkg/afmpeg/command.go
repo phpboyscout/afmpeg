@@ -240,9 +240,9 @@ func (c Command) JobSpec() ([]byte, error) {
 		spec.Outputs = append(spec.Outputs, jobOutput(out))
 	}
 
-	data, err := json.Marshal(spec)
+	data, err := marshalSpec(spec)
 
-	return data, errors.Wrap(err, "afmpeg: marshal job spec")
+	return data, errors.Wrap(err, "afmpeg: job spec")
 }
 
 // validate enforces the spec-0014 contract before the engine sees it: duration

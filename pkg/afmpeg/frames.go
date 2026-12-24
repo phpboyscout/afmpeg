@@ -120,9 +120,9 @@ func (j FrameJob) JobSpec() ([]byte, error) {
 		Count:   j.Count,
 	}
 
-	data, err := json.Marshal(spec)
+	data, err := marshalSpec(spec)
 
-	return data, errors.Wrap(err, "afmpeg: marshal frames spec")
+	return data, errors.Wrap(err, "afmpeg: frames spec")
 }
 
 // wire validates the one-of selector and renders it to the engine's shape.

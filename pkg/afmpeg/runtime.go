@@ -393,8 +393,15 @@ func (r *Runtime) withDeadline(ctx context.Context) (context.Context, context.Ca
 // Run executes one ffmpeg invocation with its filesystem bridged to fs (paths in
 // args resolve against fs, e.g. "in/clip.mp4", "out/reel.mp4"). It returns the
 // exit code and captured stderr; a non-zero exit is reported in Result with a
-// nil error. Only host-side failures return a non-nil error.
+// nil error. Only host-side failures return a non-nil error, and so does a job
+// spec with a NUL character in it.
 func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (Result, error) {
+	for _, arg := range args {
+		if err := refuseNUL(arg); err != nil {
+			return Result{}, errors.Wrap(err, "afmpeg: run")
+		}
+	}
+
 	// Acquire the invocation slot, but honour the caller's context while queued so
 	// a short-deadline (or cancelled) call doesn't block for the whole in-flight
 	// job — it returns promptly instead.
@@ -460,12 +467,12 @@ func (r *Runtime) Probe(ctx context.Context, fs afero.Fs, path string) (Probe, e
 // (demuxer dictionary) — so a rawvideo/PCM input, probeable only with those (spec
 // 0024), works through the typed API just as it does for a process job.
 func (r *Runtime) ProbeInput(ctx context.Context, fs afero.Fs, input Input) (Probe, error) {
-	spec, err := json.Marshal(jobSpec{
+	spec, err := marshalSpec(jobSpec{
 		Op: "probe", Version: vocabVersion,
 		Inputs: []jobInput{{Path: input.Path, Format: input.Format, Options: input.Options}},
 	})
 	if err != nil {
-		return Probe{}, errors.Wrap(err, "afmpeg: marshal probe spec")
+		return Probe{}, errors.Wrap(err, "afmpeg: probe spec")
 	}
 
 	res, err := r.Run(ctx, fs, string(spec))
