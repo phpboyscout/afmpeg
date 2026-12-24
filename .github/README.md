@@ -4,7 +4,8 @@
 FFmpeg install, no temp files: FFmpeg is supplied as a separate WebAssembly module
 and executed via [wazero](https://wazero.io/), with its I/O bridged to an
 [`afero.Fs`](https://github.com/spf13/afero). Inputs and outputs can live entirely
-in memory, and the whole thing cross-compiles to a single static binary.
+in memory, and the whole thing builds to a single static binary
+with `CGO_ENABLED=0`.
 
 > **This is a read-only mirror. The canonical repository is on GitLab:**
 > **https://gitlab.com/phpboyscout/afmpeg**
@@ -13,10 +14,10 @@ in memory, and the whole thing cross-compiles to a single static binary.
 
 ## Installing
 
-The module path is the GitLab one:
+The import path is the GitLab one:
 
 ```
-go get gitlab.com/phpboyscout/afmpeg
+go get gitlab.com/phpboyscout/afmpeg/pkg/afmpeg
 ```
 
 `go get github.com/phpboyscout/afmpeg` will not work. The mirror is here for

@@ -5,7 +5,7 @@ no host FFmpeg install: FFmpeg is supplied as a separate WebAssembly
 module and executed via [wazero](https://wazero.io/) (a zero-dependency, pure-Go WASM
 runtime), with its I/O bridged to an [`afero.Fs`](https://github.com/spf13/afero), so
 inputs and outputs can live entirely in memory (or any afero backend), and the whole
-thing cross-compiles to a single static binary.
+thing builds to a single static binary with `CGO_ENABLED=0`.
 
 > **Status: released.** The [latest release](https://gitlab.com/phpboyscout/afmpeg/-/releases/permalink/latest)
 > is always current; [`CHANGELOG.md`](CHANGELOG.md) has the history. The runtime (`New` / `Run` / `RunJob` / `Probe` /

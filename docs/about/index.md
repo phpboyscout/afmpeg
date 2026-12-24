@@ -29,8 +29,8 @@ now renders its reels through it, in memory and in pure Go.
 ## Where it runs
 
 Anywhere a Go binary runs. There is no native dependency to install and no C toolchain at
-build time, so the program cross-compiles to a single static binary exactly as it did
-before FFmpeg was involved. The engine module is fetched at first use from a published
+build time, so the program cross-compiles exactly as it did before FFmpeg was involved, and
+links statically with `CGO_ENABLED=0`. The engine module is fetched at first use from a published
 [ffmpeg-wasi](https://ffmpeg-wasi.phpboyscout.uk) release and
 [verified before it runs](../explanation/concepts/release-verification.md), or supplied
 from a URL of your own.

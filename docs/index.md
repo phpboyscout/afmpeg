@@ -1,6 +1,6 @@
 ---
 title: afmpeg
-description: Pure-Go FFmpeg on a virtual filesystem, with no CGO and no host FFmpeg install.
+description: Convert video and audio, cut clips and grab thumbnails from Go (Golang), in memory, with no CGO and no FFmpeg install.
 tags: [overview, introduction]
 hide:
   - navigation
@@ -15,15 +15,16 @@ hide:
     <h1 class="hero-title">afmpeg</h1>
     <p class="hero-tagline">FFmpeg from Go, and the disk never finds out.</p>
     <p class="hero-description">
-      A pure-Go FFmpeg library that runs on a virtual filesystem. FFmpeg arrives
-      as a separate WebAssembly module, runs under <a href="https://wazero.io/">wazero</a>,
-      and every file it opens is answered out of an <code>afero.Fs</code> you hand it.
-      So inputs and outputs live in memory (or any afero backend), nothing is
-      installed on the host, no temp files are written, and the whole program
-      cross-compiles to one static binary.
+      Convert video and audio, cut clips and grab thumbnails from a Go (Golang)
+      program, without installing FFmpeg. afmpeg is a pure-Go library: FFmpeg
+      arrives as a separate WebAssembly module, runs under
+      <a href="https://wazero.io/">wazero</a>, and every file it opens is answered
+      out of an <code>afero.Fs</code> you hand it. So inputs and outputs live in
+      memory (or any afero backend), no temp files are written, and a build with
+      <code>CGO_ENABLED=0</code> is one static binary.
     </p>
     <div class="install-box">
-      <span class="install-command">go get gitlab.com/phpboyscout/afmpeg</span>
+      <span class="install-command">go get gitlab.com/phpboyscout/afmpeg/pkg/afmpeg</span>
       <button class="install-copy" type="button" title="Copy to clipboard">copy</button>
     </div>
     <div class="hero-buttons">
@@ -40,7 +41,7 @@ hide:
   </div>
   <div class="cap">
     <h3>No CGO, no install</h3>
-    <p>The engine is a WebAssembly module fetched at first use and verified against a signed release. Your binary stays statically linked and cross-compiles as it always did.</p>
+    <p>The engine is a WebAssembly module fetched at first use and verified against a signed release. Nothing here needs CGO, so your program cross-compiles as it always did, and links statically with <code>CGO_ENABLED=0</code>.</p>
   </div>
   <div class="cap">
     <h3>A typed command builder</h3>

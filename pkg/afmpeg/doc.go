@@ -6,7 +6,7 @@
 // [ffmpeg-wasi] engine — and executed via wazero (a zero-dependency, pure-Go WASM
 // runtime). Its filesystem syscalls are bridged to the afero.Fs the caller
 // supplies (see internal/vfs), so inputs and outputs can stay entirely in RAM and
-// the whole thing cross-compiles to a single static binary.
+// the whole thing builds to a single static binary with CGO_ENABLED=0.
 //
 // Build a Runtime once (compiling the module is the expensive step) and reuse it;
 // Run serialises invocations, one at a time per Runtime. The module is never
