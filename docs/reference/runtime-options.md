@@ -169,6 +169,10 @@ These are `native.Option` values, for `native.New`, or for `Configure` on the ba
 | Option | Default when omitted | |
 |---|---|---|
 | `WithSessionLimit` | **256** files open at once per job | A job that opens more returns an error naming the option. `WithSessionLimit(0)` removes the limit |
+| `WithInheritedEnv` | none beyond the list below | Passes more of your process's environment variables to the driver, by name |
+
+The driver is not given your whole environment, because it parses untrusted media. It gets
+variables starting `AFMPEG_`, `LD_` or `MALLOC_`, and `GLIBC_TUNABLES`, `TZ` and `TZDIR`.
 
 ## Download options for `WithModuleURL`
 

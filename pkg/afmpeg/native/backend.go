@@ -31,6 +31,7 @@ type Backend struct {
 	logger *slog.Logger
 
 	sessionLimit int
+	extraEnv     []string
 
 	sandbox sandboxReport
 }
@@ -216,7 +217,7 @@ func (b *Backend) execDriver(ctx context.Context, sockPath string, args []string
 	// this backend (spec 0028); the binary is the consumer's chosen, signed artifact.
 	cmd := exec.CommandContext(ctx, b.binary, args...) //nolint:gosec // G204: intended subprocess
 
-	cmd.Env = append(os.Environ(), socketEnv+"="+sockPath)
+	cmd.Env = append(driverEnv(os.Environ(), b.extraEnv), socketEnv+"="+sockPath)
 
 	limits := capture.LimitsFrom(ctx)
 	stdout, stderr := capture.NewResult(limits.Result), capture.NewLog(limits.Log)
