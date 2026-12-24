@@ -62,7 +62,7 @@ hand. `<variant>` is `lgpl` or `gpl`.
 | intermediate | `ffmpeg-wasi-intermediate-<variant>.wasm` |
 
 Each is also published gzip-compressed with a `.gz` suffix, for use with
-`WithModuleURL(…, WithGunzip())`. The lean `lgpl` module of `n9.0.1-8` is about 5.3 MB
+`WithModuleURL(…, WithGunzip())`. The lean `lgpl` module of `n9.1.0-1` is about 5.7 MB
 uncompressed.
 
 Lean carries no profile segment in its name. That is deliberate backward compatibility with

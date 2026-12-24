@@ -60,7 +60,7 @@ func run(ctx context.Context) error {
 	var prov afmpeg.Provenance
 
 	rt, err := afmpeg.New(ctx,
-		afmpeg.WithModuleRelease("n9.0.1-10", afmpeg.VariantLGPL,
+		afmpeg.WithModuleRelease("n9.1.0-1", afmpeg.VariantLGPL,
 			afmpeg.WithReleaseProvenance(&prov)),
 	)
 	if err != nil {
@@ -88,7 +88,7 @@ go run .
 ```
 
 ```
-engine: FFmpeg n9.0.1 (build n9.0.1-10)
+engine: FFmpeg n9.1.0 (build n9.1.0-1)
 ```
 
 Quite a lot happened in that one call. afmpeg downloaded the release's checksum manifest and its
@@ -216,8 +216,8 @@ The container comes from the `.mp4` extension. You never write an ffmpeg command
 ```
 
 ```
-engine: FFmpeg n9.0.1 (build n9.0.1-10)
-out/clip.mp4: 23403 bytes
+engine: FFmpeg n9.1.0 (build n9.1.0-1)
+out/clip.mp4: 23404 bytes
 ```
 
 Note the two error checks, because they mean different things. A **non-zero exit code is not a Go
@@ -356,7 +356,7 @@ func run(ctx context.Context) error {
 	var prov afmpeg.Provenance
 
 	rt, err := afmpeg.New(ctx,
-		afmpeg.WithModuleRelease("n9.0.1-10", afmpeg.VariantLGPL,
+		afmpeg.WithModuleRelease("n9.1.0-1", afmpeg.VariantLGPL,
 			afmpeg.WithReleaseProvenance(&prov)),
 	)
 	if err != nil {

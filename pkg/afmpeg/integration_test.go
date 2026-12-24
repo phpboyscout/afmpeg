@@ -166,6 +166,7 @@ func TestIntegration_VerifiedRelease(t *testing.T) {
 	for _, want := range []struct{ tag, ffmpeg string }{
 		{"n8.1.2-4", "n8.1.2"},
 		{"n9.0.1-10", "n9.0.1"},
+		{"n9.1.0-1", "n9.1.0"},
 	} {
 		t.Run(want.tag, func(t *testing.T) {
 			t.Parallel()

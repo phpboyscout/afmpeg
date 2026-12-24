@@ -68,7 +68,7 @@ HEVC/AV1). Select it with
 `WithBackend` / `native.NewFromRelease`; WASM stays the default.
 
 ```go
-rt, _ := afmpeg.New(ctx, afmpeg.WithModuleRelease("n9.0.1-10", afmpeg.VariantLGPL)) // compile once, reuse
+rt, _ := afmpeg.New(ctx, afmpeg.WithModuleRelease("n9.1.0-1", afmpeg.VariantLGPL)) // compile once, reuse
 defer rt.Close(ctx)
 
 fs := afero.NewMemMapFs()            // or the caller's in-memory worktree
