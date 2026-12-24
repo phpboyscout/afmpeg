@@ -27,28 +27,7 @@ func TestIntegration_NativeBackend_RemuxOverIPC(t *testing.T) {
 
 	driver := integrationDriver(t, afmpeg.ProfileLean, false)
 
-	ffmpeg, err := exec.LookPath("ffmpeg")
-	if err != nil {
-		t.Skip("no host ffmpeg to synthesise a fixture")
-	}
-
-	// Synthesise a small H.264/AAC mp4 with the host ffmpeg, then load its bytes
-	// into an in-memory filesystem — the input never touches the guest's disk.
-	dir := t.TempDir()
-	src := filepath.Join(dir, "src.mp4")
-
-	gen := exec.CommandContext(context.Background(), ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-		"-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=1",
-		"-f", "lavfi", "-i", "sine=frequency=440:duration=1",
-		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", src)
-	if out, err := gen.CombinedOutput(); err != nil {
-		t.Fatalf("synthesise fixture: %v: %s", err, out)
-	}
-
-	fixture, err := os.ReadFile(src)
-	if err != nil {
-		t.Fatal(err)
-	}
+	fixture := synthClip(t)
 
 	fs := afero.NewMemMapFs()
 	if err := afero.WriteFile(fs, "in.mp4", fixture, 0o644); err != nil {
@@ -98,4 +77,35 @@ func TestIntegration_NativeBackend_RemuxOverIPC(t *testing.T) {
 	if !bytes.HasPrefix(out, []byte{0x1A, 0x45, 0xDF, 0xA3}) {
 		t.Fatalf("out.mkv is not a Matroska file (first bytes %x)", out[:min(8, len(out))])
 	}
+}
+
+// synthClip returns one second of H.264 and AAC in an MP4, made by the host's
+// ffmpeg. It skips the test where there is none.
+func synthClip(t *testing.T) []byte {
+	t.Helper()
+
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("no host ffmpeg to synthesise a fixture")
+	}
+
+	// Synthesise a small H.264/AAC mp4 with the host ffmpeg, then load its bytes
+	// into an in-memory filesystem — the input never touches the guest's disk.
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src.mp4")
+
+	gen := exec.CommandContext(context.Background(), ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+		"-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=1",
+		"-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", src)
+	if out, err := gen.CombinedOutput(); err != nil {
+		t.Fatalf("synthesise fixture: %v: %s", err, out)
+	}
+
+	fixture, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return fixture
 }

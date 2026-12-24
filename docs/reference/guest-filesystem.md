@@ -10,7 +10,8 @@ authors: [Matt Cockayne <matt@phpboyscout.uk>]
 
 Every path in a job spec is resolved by afmpeg's filesystem bridge, not by the host operating
 system. This page is the contract: what resolves where, which locations are synthetic, and which
-operations are simply not implemented.
+operations are simply not implemented. It describes the default WebAssembly backend; the native one
+[treats some paths differently](#how-the-native-backend-differs).
 
 Why it is built this way is in [the vfs bridge](../explanation/components/vfs-bridge.md).
 
@@ -27,8 +28,33 @@ The `afero.Fs` you pass to `Run`/`RunJob`/`Probe`/`Frames` is mounted at the gue
   a guest write resolves entirely in RAM.
 - **Directories are not created for you.** Your filesystem's own semantics apply; `MemMapFs`
   creates parents implicitly, `OsFs` does not.
+- **A path that climbs above the root is refused**: `../clip.mp4` fails to open.
+
+## How the native backend differs
+
+The native backend hands each name to your `afero.Fs` as the job wrote it, with no cleaning and no
+synthetic locations. What a name can reach is up to the filesystem you pass:
+
+| You pass | Name in the job | WebAssembly | Native |
+|---|---|---|---|
+| a job folder, `NewBasePathFs(NewOsFs(), "/srv/job")` | `clip.mp4` or `/clip.mp4` | the file in the folder | the same |
+| | `../other.mp4`, or a full path outside | refused | refused |
+| the whole disk, `NewOsFs()` | `/home/me/clip.mp4` | refused | **opens that file** |
+| | `../other.mp4` | refused | **opens the file above your working directory** |
+| any | an output under `/tmp` | refused, because it would be discarded | written to `/tmp` in your filesystem |
+
+!!! warning "Don't give the whole disk to a job whose names come from someone else"
+    A native job given `afero.NewOsFs()` can reach any file your process can, by its full path or
+    with `../`. A service that takes file names from strangers should pass only that job's folder:
+    `afero.NewBasePathFs(afero.NewOsFs(), jobDir)`.
+
+To use full paths on both backends, pass `afero.NewBasePathFs(afero.NewOsFs(), "/")`. That is still the
+whole disk, so the warning applies. A path under `/tmp` is the exception: on the WebAssembly backend
+it is always the job's own private `/tmp`, never the machine's.
 
 ## Synthetic locations
+
+The WebAssembly backend serves these itself. The native backend has none of them.
 
 | Path | Backed by | Present |
 |---|---|---|
@@ -44,7 +70,8 @@ Consequences worth knowing before you go looking for a file:
   `/tmp` is isolated on purpose, so a muxer's temporary file cannot collide with your output,
   but a fresh in-memory filesystem is created for each invocation and there is no public option to
   supply your own or to inspect it afterwards. Anything you need to keep must be written to a
-  path outside `/tmp`.
+  path outside `/tmp`. A job whose output is under it is refused with
+  [`ErrScratchOutput`](../explanation/components/errors.md#errscratchoutput).
 - **A file you place at `/dev/null`, `/dev/urandom` or `/dev/random` is unreachable.** The
   overlay always wins.
 - **`/dev/afmpeg-progress` is conditional**, which is what stops it shadowing a real file: with

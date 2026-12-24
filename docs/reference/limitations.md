@@ -28,8 +28,8 @@ nothing to open.
 `readlink`, and for `chmod` and `utimens`. A workflow that resolves inputs through a symlink
 will not work.
 
-**No shelling out.** afmpeg does not run a host `ffmpeg` and cannot be pointed at one. That is
-the whole reason it exists. Command-line syntax is not accepted either: jobs are described as
+**No shelling out.** afmpeg does not run a host `ffmpeg` and cannot be pointed at one. A backend that
+does is [planned, not built](../explanation/concepts/architecture.md#which-ways-of-running-ffmpeg-exist-today). Command-line syntax is not accepted either: jobs are described as
 a `Command` (or the JSON job spec), not as an ffmpeg argv.
 
 **No CLI.** afmpeg is a library. There is no `afmpeg` binary to install, and the `afmpeg-bench`

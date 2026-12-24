@@ -129,6 +129,13 @@ path. Only the runtime underneath changes. See the
     process's privileges. Load it only from a source you trust: `NewFromRelease` gives you the
     signature-verified project artifact; `WithNativeBinary` trusts whatever path you supply.
 
+!!! warning "Pass a job's folder, not the whole disk"
+    A native job given `afero.NewOsFs()` can open any file your process can, by its full path or with
+    `../`. If the names in a job come from someone else, pass
+    `afero.NewBasePathFs(afero.NewOsFs(), jobDir)`. The WebAssembly backend refuses both, and
+    [the guest filesystem](../reference/guest-filesystem.md#how-the-native-backend-differs) lists every
+    difference.
+
 ## Check that the driver is sandboxed
 
 Served over its socket, the driver confines itself with Landlock, so a filter option that

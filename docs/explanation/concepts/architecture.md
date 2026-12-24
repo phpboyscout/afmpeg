@@ -69,6 +69,18 @@ API, the job spec, and the results are identical; only the runtime underneath ch
 signed driver is acquired and verified with `native.NewFromRelease`, exactly as `WithModuleRelease`
 verifies a `.wasm`. See the [native backend how-to](../../how-to/use-the-native-backend.md).
 
+### Which ways of running FFmpeg exist today?
+
+Two. A third is designed but not built:
+
+| Way | Today | Chosen with |
+|---|---|---|
+| the WebAssembly module | works, the default | nothing, or `WithModuleRelease` and its relatives |
+| the native driver | works, on linux/amd64 | `WithBackend` |
+| the `ffmpeg` command installed on the machine | **not built**, planned in spec 0028 | nothing yet |
+
+Both working ways use this project's own engine. Neither starts an installed `ffmpeg`.
+
 ## Why this shape
 
 The alternatives (purego/dlopen bindings, immature and still needing host libav; CGO libav
