@@ -145,7 +145,8 @@ Other things this path enforces, none of them configurable:
 - **The cache is content-addressed when it can be.** With `WithSHA256` the filename is the
   digest, so two URLs serving identical bytes share one entry, and a corrupt entry fails its
   checksum and is re-fetched. Without a SHA the filename is a hash of the URL and a stale entry
-  is reused indefinitely.
+  is reused indefinitely. Content that isn't a WebAssembly module, such as an error page, is
+  never cached.
 - **Writing the cache is best-effort.** A read-only or full cache directory does not fail the
   run; it just means the next run downloads again.
 

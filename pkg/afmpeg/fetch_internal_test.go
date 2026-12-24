@@ -9,6 +9,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 )
@@ -110,6 +112,83 @@ func TestFetchModule_BadGzip(t *testing.T) {
 
 	if _, err := fetchModule(context.Background(), srv.URL, WithCacheDir(t.TempDir()), WithGunzip()); err == nil {
 		t.Fatal("want an error for non-gzip data with WithGunzip")
+	}
+}
+
+// A URL with no checksum recovers from one bad 200 response instead of serving it
+// from the cache for ever (afmpeg#26).
+func TestFetchModule_BadDownloadIsNotCached(t *testing.T) {
+	t.Parallel()
+
+	module := []byte("\x00asm\x01\x00\x00\x00")
+
+	for name, c := range map[string]struct {
+		first, then         []byte
+		firstOpts, thenOpts []FetchOption
+	}{
+		"an error page, then the module": {
+			first: []byte("<html>captive portal</html>"), then: module,
+		},
+		"a .gz fetched without WithGunzip, then with it": {
+			first: gzipBytes(module), then: gzipBytes(module), thenOpts: []FetchOption{WithGunzip()},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var hits atomic.Int32
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if hits.Add(1) == 1 {
+					_, _ = w.Write(c.first)
+
+					return
+				}
+
+				_, _ = w.Write(c.then)
+			}))
+			t.Cleanup(srv.Close)
+
+			cache := t.TempDir()
+			dir := WithCacheDir(cache)
+
+			if got, err := fetchModule(t.Context(), srv.URL, append(c.firstOpts, dir)...); err != nil || !bytes.Equal(got, c.first) {
+				t.Fatalf("first fetch: err=%v got=%q", err, got)
+			}
+
+			if left, err := os.ReadDir(cache); err != nil || len(left) != 0 {
+				t.Errorf("cached %v, %v; want nothing", left, err)
+			}
+
+			for range 2 {
+				if got, err := fetchModule(t.Context(), srv.URL, append(c.thenOpts, dir)...); err != nil || !bytes.Equal(got, module) {
+					t.Fatalf("later fetch: err=%v got=%q, want the module", err, got)
+				}
+			}
+
+			if hits.Load() != 2 {
+				t.Errorf("%d downloads, want 2: the good module should be cached", hits.Load())
+			}
+		})
+	}
+}
+
+// A bad entry an earlier afmpeg cached is replaced.
+func TestFetchModule_BadCacheEntryIsReplaced(t *testing.T) {
+	t.Parallel()
+
+	module := []byte("\x00asm\x01\x00\x00\x00")
+
+	srv := serve(module, nil)
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, cacheKey(srv.URL, "")+".wasm"), []byte("<html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := fetchModule(t.Context(), srv.URL, WithCacheDir(dir)); err != nil || !bytes.Equal(got, module) {
+		t.Fatalf("err=%v got=%q, want the module", err, got)
 	}
 }
 

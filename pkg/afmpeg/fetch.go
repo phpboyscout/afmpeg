@@ -14,12 +14,16 @@ import (
 	"strings"
 
 	"gitlab.com/phpboyscout/go/errors"
+
+	"gitlab.com/phpboyscout/afmpeg/internal/atomicfile"
 )
 
 const (
 	// maxModuleBytes caps a downloaded (and decompressed) module to guard against
 	// a runaway or hostile response; a real ffmpeg.wasm is tens of MB.
 	maxModuleBytes = 256 << 20 // 256 MiB
+
+	wasmMagic = "\x00asm"
 
 	cacheDirPerm  = 0o755
 	cacheFilePerm = 0o600
@@ -98,7 +102,9 @@ func fetchModule(ctx context.Context, url string, opts ...FetchOption) ([]byte, 
 		return nil, err
 	}
 
-	writeCache(cacheDir, cachePath, module) // best-effort
+	if cacheable(module, fc.sha256) {
+		writeCache(cacheDir, cachePath, module) // best-effort
+	}
 
 	return module, nil
 }
@@ -217,13 +223,19 @@ func cacheKey(url, sha string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// cacheable keeps an error page out of the cache when there is no checksum to catch
+// it later. With a checksum any content will do: native drivers come this way too.
+func cacheable(content []byte, sha string) bool {
+	return sha != "" || bytes.HasPrefix(content, []byte(wasmMagic))
+}
+
 func readCache(path, sha string) ([]byte, bool) {
 	module, err := os.ReadFile(path) //nolint:gosec // cache path derived from the caller's URL/sha
 	if err != nil {
 		return nil, false
 	}
 
-	if verifyChecksum(module, sha) != nil {
+	if !cacheable(module, sha) || verifyChecksum(module, sha) != nil {
 		return nil, false
 	}
 
@@ -235,5 +247,5 @@ func writeCache(dir, path string, module []byte) {
 		return
 	}
 
-	_ = os.WriteFile(path, module, cacheFilePerm)
+	_ = atomicfile.Write(path, module, cacheFilePerm)
 }
