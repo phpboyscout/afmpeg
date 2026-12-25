@@ -8,7 +8,7 @@ require (
 	github.com/spf13/afero v1.16.1
 	github.com/tetratelabs/wazero v1.12.0
 	gitlab.com/phpboyscout/go/errors v0.4.1
-	gitlab.com/phpboyscout/go/signing-openpgp v0.2.0
+	gitlab.com/phpboyscout/go/signing-openpgp v0.2.1
 	golang.org/x/image v0.49.0
 )
 
