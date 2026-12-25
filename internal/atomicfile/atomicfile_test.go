@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"gitlab.com/phpboyscout/go/errors"
+
 	"gitlab.com/phpboyscout/afmpeg/internal/atomicfile"
 )
 
@@ -56,5 +58,15 @@ func TestWrite_leavesNothingBehindWhenItFails(t *testing.T) {
 
 	if len(entries) != 1 {
 		t.Errorf("left %v behind", entries)
+	}
+}
+
+func TestWrite_reportsAMissingDirectory(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "missing", "f")
+
+	if err := atomicfile.Write(path, []byte("x"), 0o600); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("err = %v, want it to say the directory is missing", err)
 	}
 }
