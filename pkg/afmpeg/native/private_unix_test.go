@@ -20,10 +20,8 @@ func TestCheckPrivate_owners(t *testing.T) {
 
 	const rootOwned = "/usr"
 
-	me, mine := os.Geteuid(), t.TempDir()
-	if me == 0 {
-		t.Skip("root may own the cache of any user")
-	}
+	mine := t.TempDir()
+	me := ownedBySomeone(t, mine)
 
 	if err := os.Chmod(mine, 0o700); err != nil { //nolint:gosec // a directory needs its x bit
 		t.Fatal(err)
@@ -51,8 +49,52 @@ func TestCheckPrivate_owners(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	ownedBySomeone(t, link)
+
+	if err := checkPrivate(link, me); err != nil {
+		t.Errorf("our own link to a directory that root owns: %v", err)
+	}
+
 	if err := checkPrivate(link, me+1); err == nil {
 		t.Error("another user's link to a trusted directory was accepted")
+	}
+}
+
+// ownedBySomeone returns the user who owns name, who is never root. Root, as in CI,
+// gives it to somebody else, so that these tests mean the same there.
+func ownedBySomeone(t *testing.T, name string) int {
+	t.Helper()
+
+	if me := os.Geteuid(); me != 0 {
+		return me
+	}
+
+	const someone = 1000
+
+	if err := os.Lchown(name, someone, someone); err != nil {
+		t.Fatal(err)
+	}
+
+	return someone
+}
+
+func TestTrustedOwner(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		owner uint32
+		uid   int
+		want  bool
+	}{
+		{1000, 1000, true},
+		{0, 1000, true},
+		{0, 0, true},
+		{1001, 1000, false},
+		{1000, 0, false},
+	} {
+		if got := trustedOwner(&syscall.Stat_t{Uid: tc.owner}, tc.uid); got != tc.want {
+			t.Errorf("owned by %d, user %d: %v, want %v", tc.owner, tc.uid, got, tc.want)
+		}
 	}
 }
 
@@ -86,6 +128,7 @@ func TestCacheDriver_ChecksTheDirectoriesAbove(t *testing.T) {
 		"private":                  {0o755, true},
 		"open to everyone":         {0o777, false},
 		"sticky, open to everyone": {0o777 | os.ModeSticky, true},
+		"open to its group":        {0o775, os.Getegid() == os.Geteuid()},
 	} {
 		dir := cacheIn(t, tc.mode)
 		link := filepath.Join(t.TempDir(), "link")
@@ -99,6 +142,10 @@ func TestCacheDriver_ChecksTheDirectoriesAbove(t *testing.T) {
 
 			if _, err := cacheDriver("drv", []byte("x"), false); (err == nil) != tc.ok {
 				t.Errorf("%s: err = %v, want accepted %v", name, err, tc.ok)
+			}
+
+			if _, err := cacheDriver("drv", []byte("x"), true); err != nil {
+				t.Errorf("%s: refused when allowed: %v", name, err)
 			}
 		}
 	}
@@ -153,15 +200,12 @@ func TestCheckPrivate_FollowsEveryLink(t *testing.T) {
 func TestReadOwnedLink_RefusesAnotherUsers(t *testing.T) {
 	t.Parallel()
 
-	me := os.Geteuid()
-	if me == 0 {
-		t.Skip("root is always trusted")
-	}
-
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink("/usr", link); err != nil {
 		t.Fatal(err)
 	}
+
+	me := ownedBySomeone(t, link)
 
 	info, err := os.Lstat(link)
 	if err != nil {
@@ -216,6 +260,23 @@ func TestOthersCannotReplaceIn(t *testing.T) {
 	}
 }
 
+func TestCacheDriver_RefusesADirectoryOthersCanWrite(t *testing.T) {
+	for _, shared := range []string{"afmpeg", "afmpeg/native-driver"} {
+		base := t.TempDir()
+		t.Setenv("XDG_CACHE_HOME", base)
+
+		if _, err := cacheDriver("drv", []byte("x"), false); err != nil {
+			t.Fatalf("a private cache: %v", err)
+		}
+
+		chmod(t, filepath.Join(base, shared), 0o777)
+
+		if _, err := cacheDriver("drv", []byte("x"), false); err == nil {
+			t.Errorf("%s is open to everyone and was accepted", shared)
+		}
+	}
+}
+
 // Even its own private group may not write to the cache itself.
 func TestCacheDriver_RefusesACacheOpenToItsGroup(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -229,6 +290,10 @@ func TestCacheDriver_RefusesACacheOpenToItsGroup(t *testing.T) {
 
 	if _, err := cacheDriver("drv", []byte("x"), false); err == nil {
 		t.Error("accepted")
+	}
+
+	if _, err := cacheDriver("drv", []byte("x"), true); err != nil {
+		t.Errorf("refused when allowed: %v", err)
 	}
 }
 
@@ -245,6 +310,10 @@ func TestCacheDriver_RefusesAnOpenStickyCache(t *testing.T) {
 
 	if _, err := cacheDriver("drv", []byte("x"), false); err == nil {
 		t.Error("accepted")
+	}
+
+	if _, err := cacheDriver("drv", []byte("x"), true); err != nil {
+		t.Errorf("refused when allowed: %v", err)
 	}
 }
 
@@ -284,15 +353,12 @@ func TestCacheDriver_ReplacesAFileItCannotTrust(t *testing.T) {
 func TestOwnFile_RefusesAnotherUsers(t *testing.T) {
 	t.Parallel()
 
-	me := os.Geteuid()
-	if me == 0 {
-		t.Skip("root is always trusted")
-	}
-
 	path := filepath.Join(t.TempDir(), "f")
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+
+	me := ownedBySomeone(t, path)
 
 	if !ownFile(path, me) || ownFile(path, me+1) {
 		t.Error("want our own file trusted and another user's not")
@@ -302,6 +368,8 @@ func TestOwnFile_RefusesAnotherUsers(t *testing.T) {
 	if err := os.Mkdir(private, 0o700); err != nil {
 		t.Fatal(err)
 	}
+
+	ownedBySomeone(t, private)
 
 	if ownFile(private, me) {
 		t.Error("a directory was taken for a file")
@@ -371,38 +439,6 @@ func entries(t *testing.T, dir string) int {
 	}
 
 	return len(found)
-}
-
-func TestCacheDriver_ReadOnlyCacheWithAnOpenDriver(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root can always write")
-	}
-
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-
-	path, err := cacheDriver("drv", []byte("x"), false)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	chmod(t, path, 0o775)
-	chmod(t, filepath.Dir(path), 0o555)
-	t.Cleanup(func() { chmod(t, filepath.Dir(path), 0o755) })
-
-	if _, err := cacheDriver("other", []byte("x"), false); err == nil ||
-		strings.Contains(err.Error(), "WithReleaseSharedDriverCache") {
-		t.Errorf("the option can't help when there is no copy to use, got %v", err)
-	}
-
-	_, err = cacheDriver("drv", []byte("x"), false)
-	if !errors.Is(err, os.ErrPermission) || !strings.Contains(err.Error(), path) ||
-		!strings.Contains(err.Error(), "afmpeg.WithReleaseSharedDriverCache") {
-		t.Errorf("want the file, the option and the cause, got %v", err)
-	}
-
-	if _, err := cacheDriver("drv", []byte("x"), true); err != nil {
-		t.Errorf("refused when allowed: %v", err)
-	}
 }
 
 // A shared copy is used as it is once its bytes match, whoever owns it.

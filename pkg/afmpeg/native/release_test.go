@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"sync"
 	"testing"
@@ -252,24 +251,5 @@ func TestNewFromRelease_fetchError(t *testing.T) {
 
 	if _, err := NewFromRelease(context.Background(), "n8.1.2-7", afmpeg.VariantGPL); !errors.Is(err, sentinel) {
 		t.Fatalf("want the fetch error surfaced, got %v", err)
-	}
-}
-
-func TestCacheDriver_refusesADirectoryOthersCanWrite(t *testing.T) {
-	for _, shared := range []string{"afmpeg", "afmpeg/native-driver"} {
-		base := t.TempDir()
-		t.Setenv("XDG_CACHE_HOME", base)
-
-		if _, err := cacheDriver("drv", []byte("x"), false); err != nil {
-			t.Fatalf("a private cache: %v", err)
-		}
-
-		if err := os.Chmod(filepath.Join(base, shared), 0o777); err != nil { //nolint:gosec // the fault under test
-			t.Fatal(err)
-		}
-
-		if _, err := cacheDriver("drv", []byte("x"), false); err == nil {
-			t.Errorf("%s is open to everyone and was accepted", shared)
-		}
 	}
 }
