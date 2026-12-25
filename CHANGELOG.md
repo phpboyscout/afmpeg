@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.19.3](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.19.3)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.19.2...v0.19.3)
+
+### Bug Fixes
+
+- **deps**: update module gitlab.com/phpboyscout/go/signing-openpgp to v0.2.1 ([c75036e](https://gitlab.com/phpboyscout/afmpeg/-/commit/c75036e1fee651fe6e5f34e6b45850a8b5a9d24f))
+
 ## [v0.19.2](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.19.2)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.19.1...v0.19.2)
