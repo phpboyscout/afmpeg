@@ -46,7 +46,7 @@ func newWASMBackend(ctx context.Context, cfg *config) (*wasmBackend, error) {
 		return nil, err
 	}
 
-	wasi_snapshot_preview1.MustInstantiate(ctx, rt)
+	wasi_snapshot_preview1.MustInstantiate(watchNames(ctx), rt)
 
 	compiled, err := rt.CompileModule(ctx, cfg.module)
 	if err != nil {

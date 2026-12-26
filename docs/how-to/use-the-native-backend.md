@@ -136,9 +136,10 @@ path. Only the runtime underneath changes. See the
 
 !!! warning "Pass a job's folder, not the whole disk"
     A native job given `afero.NewOsFs()` can open any file your process can, by its full path or with
-    `../`. If the names in a job come from someone else, pass
-    `afero.NewBasePathFs(afero.NewOsFs(), jobDir)`. The WebAssembly backend refuses both, and
-    [the guest filesystem](../reference/guest-filesystem.md#how-the-native-backend-differs) lists every
+    `../`. The WebAssembly backend refuses both. If the names in a job come from someone else, pass
+    `afero.NewBasePathFs(afero.NewOsFs(), jobDir)`. If the files do too, open the folder with
+    [`OpenJobFolder`](../reference/guest-filesystem.md#a-folder-links-cant-lead-out-of).
+    [The guest filesystem](../reference/guest-filesystem.md#how-the-native-backend-differs) lists every
     difference.
 
 ## Check that the driver is sandboxed

@@ -397,7 +397,19 @@ func (r *Runtime) withDeadline(ctx context.Context) (context.Context, context.Ca
 // spec with a NUL character in it.
 //
 // A panic in fs is returned as an error too.
-func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (res Result, err error) {
+func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (Result, error) {
+	res, refused, err := r.run(ctx, fs, args...)
+
+	return res, refused.judge(err, res.ExitCode != 0)
+}
+
+// run also returns what the job was refused, for a caller that finds the failure in
+// the engine's output.
+func (r *Runtime) run(ctx context.Context, fs afero.Fs, args ...string) (res Result, refused *refusals, err error) {
+	refused = &refusals{Fs: fs}
+	fs = refused
+	ctx = withRefusals(ctx, refused)
+
 	defer func() {
 		if p := recover(); p != nil {
 			res, err = Result{}, errors.Newf("afmpeg: run panicked: %v", p)
@@ -406,7 +418,7 @@ func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (res Res
 
 	for _, arg := range args {
 		if err := refuseNUL(arg); err != nil {
-			return Result{}, errors.Wrap(err, "afmpeg: run")
+			return Result{}, refused, errors.Wrap(err, "afmpeg: run")
 		}
 	}
 
@@ -417,7 +429,7 @@ func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (res Res
 	case r.sem <- struct{}{}:
 		defer func() { <-r.sem }()
 	case <-ctx.Done():
-		return Result{}, errors.Wrap(ctx.Err(), "afmpeg: run: cancelled while queued")
+		return Result{}, refused, errors.Wrap(ctx.Err(), "afmpeg: run: cancelled while queued")
 	}
 
 	r.mu.Lock()
@@ -425,7 +437,7 @@ func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (res Res
 	r.mu.Unlock()
 
 	if closed {
-		return Result{}, errors.New("afmpeg: run on a closed runtime")
+		return Result{}, refused, errors.New("afmpeg: run on a closed runtime")
 	}
 
 	// Impose the default deadline now that we hold the slot, so the budget covers
@@ -456,10 +468,10 @@ func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (res Res
 
 	res, err = r.backend.Invoke(ctx, budget.Limit(fs), args...)
 	if budget.Exceeded() {
-		return Result{}, ErrOutputTooLarge
+		return Result{}, refused, ErrOutputTooLarge
 	}
 
-	return res, err
+	return res, refused, err
 }
 
 // Probe reports a media file's container/stream info over the fs bridge, via the
@@ -483,8 +495,8 @@ func (r *Runtime) ProbeInput(ctx context.Context, fs afero.Fs, input Input) (Pro
 		return Probe{}, errors.Wrap(err, "afmpeg: probe spec")
 	}
 
-	res, err := r.Run(ctx, fs, string(spec))
-	if err != nil {
+	res, refused, err := r.run(ctx, fs, string(spec))
+	if err := refused.judge(err, res.ExitCode != 0); err != nil {
 		return Probe{}, err
 	}
 
@@ -514,6 +526,10 @@ func (r *Runtime) ProbeInput(ctx context.Context, fs afero.Fs, input Input) (Pro
 
 	in := out.Inputs[0]
 	if in.Error != "" {
+		if err := refused.judge(nil, true); err != nil {
+			return Probe{}, err
+		}
+
 		return Probe{}, errors.Newf("afmpeg: probe %q: %s", input.Path, in.Error)
 	}
 

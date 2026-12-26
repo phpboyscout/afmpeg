@@ -46,7 +46,8 @@ synthetic locations. What a name can reach is up to the filesystem you pass:
 !!! warning "Don't give the whole disk to a job whose names come from someone else"
     A native job given `afero.NewOsFs()` can reach any file your process can, by its full path or
     with `../`. A service that takes file names from strangers should pass only that job's folder:
-    `afero.NewBasePathFs(afero.NewOsFs(), jobDir)`.
+    `afero.NewBasePathFs(afero.NewOsFs(), jobDir)`, or a [job folder](#a-folder-links-cant-lead-out-of) if
+    the files come from strangers too.
 
 To use full paths on both backends, pass `afero.NewBasePathFs(afero.NewOsFs(), "/")`. That is still the
 whole disk, so the warning applies. A path under `/tmp` is the exception: on the WebAssembly backend
@@ -63,9 +64,57 @@ A job can't create a link or ask whether a name is one, but the filesystem you p
   the file the link pointed to doesn't change.
 - A linked folder in the middle of a path is followed too.
 
-So `BasePathFs` decides what a **name** can reach, not what a link can. Only your own service should be
-able to create links in a job folder. If you unpack an archive there, leave its links out. An in-memory
-filesystem, `afero.NewMemMapFs()`, has no links.
+So `BasePathFs` decides what a **name** can reach, not what a link can. If other people's files go into
+the folder, open it as a [job folder](#a-folder-links-cant-lead-out-of) instead. An in-memory filesystem,
+`afero.NewMemMapFs()`, has no links.
+
+### A folder links can't lead out of
+
+`OpenJobFolder` opens a folder on disk and refuses any link in it that leads somewhere else, on both
+backends. Use it for a folder that other people's files go into, such as an unpacked archive:
+
+```go
+folder, err := afmpeg.OpenJobFolder("/srv/job")
+if err != nil {
+	return err
+}
+defer folder.Close()
+
+result, err := runtime.RunJob(ctx, folder, job)
+```
+
+| In the job folder | Reading it | Writing to it |
+|---|---|---|
+| a file | works | works |
+| a relative link to something inside the folder | works | works |
+| a relative link that leads out | refused | refused, and nothing is created there |
+| a link written as a full path, even one that points back inside | refused | refused |
+| a linked folder that leads out, in the middle of a path | refused | refused |
+| a name that leads out, such as `../other.mp4` | refused | refused |
+
+An output that the engine renames into place, such as an HLS playlist, replaces a link of that name with
+a file in the folder.
+
+!!! warning "A job can succeed without a file that was refused"
+    If the engine can finish without the file, the job succeeds and nothing tells you that a link was
+    refused. For example, an image sequence ends at the first image that can't be opened, so the output is
+    shorter.
+
+A job fails with [`ErrOutsideJobFolder`](../explanation/components/errors.md#erroutsidejobfolder) if a
+file it writes was refused, whatever the engine reports, or if it failed after any file was refused. A job
+on a folder that is already closed fails with an error that matches `os.ErrClosed`.
+
+To tell whether a name was refused, the WebAssembly backend calls `Stat` with any `../` name a job uses, on
+whatever filesystem you pass. The answer changes nothing unless a job folder refuses the name.
+
+A job folder doesn't protect against:
+
+- **Hard links.** A hard link is the file itself under another name, so nothing can tell that it also has
+  a name outside. Whatever unpacks an archive should refuse hard links to files outside it.
+- **Another disk or folder mounted inside the job folder.** Its files count as inside.
+- **What is in the files.** A damaged or hostile media file is the engine's concern.
+- **Other jobs and programs.** Anything else on the machine can still write to the folder, and the folder
+  has no size limit. [`WithOutputLimit`](runtime-options.md#output-withoutputlimit) sets one for a job.
 
 ## Synthetic locations
 

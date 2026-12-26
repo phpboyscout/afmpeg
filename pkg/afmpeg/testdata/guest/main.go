@@ -107,6 +107,8 @@ func dispatch(args []string) int {
 		return 0
 	case cmd == "copy":
 		return copyFile(args[1], args[2])
+	case cmd == "create-exactly":
+		return createExactly(args[1])
 	case cmd == "moov":
 		return moov(args[1])
 	case cmd == "sleep":

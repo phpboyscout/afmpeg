@@ -46,6 +46,17 @@ discarded when it ends, so the job would report success and keep nothing. It cov
 frames job's `Path` and the `hls_segment_filename` option. Write to another path instead. The native
 backend writes to `/tmp` in the filesystem you pass, so it doesn't return this.
 
+### `ErrOutsideJobFolder`
+
+Returned for a job on a folder opened with `OpenJobFolder`, when the job needed a file outside the folder,
+whether a link leads there or the name itself does, such as `../other.mp4`. The message gives the name the job used, and never where the link points. If the engine
+ran to its end, the `Result` from `Run` and `RunJob` still carries its log. A cancelled job has no log, and
+its error matches both this and the context's error.
+
+A refused output always fails the job. A refused input fails it only if the engine couldn't finish without
+the file. [The guest filesystem](../../reference/guest-filesystem.md#a-folder-links-cant-lead-out-of) lists
+what is refused.
+
 ### `ErrResultTooLarge`
 
 Returned by `Run`, `RunJob`, `Probe` and `Frames` when the engine's result passes the
