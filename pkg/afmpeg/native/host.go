@@ -359,9 +359,18 @@ func serveSeek(conn io.ReadWriter, file afero.File) error {
 
 	off := int64(binary.LittleEndian.Uint64(b[:8])) //nolint:gosec // AVIO offsets are file positions
 
+	if b[8] > io.SeekEnd {
+		return errors.Newf("native: bad seek whence %d", b[8])
+	}
+
 	newOff, serr := file.Seek(off, int(b[8]))
 	if serr != nil {
 		return errors.Wrap(serr, "native: seek file")
+	}
+
+	// Not a valid offset, but an afero.File may accept it.
+	if newOff < 0 {
+		return errors.Newf("native: seek to %d, before the start of the file", newOff)
 	}
 
 	return writeU64(conn, uint64(newOff)) //nolint:gosec // a file position is non-negative

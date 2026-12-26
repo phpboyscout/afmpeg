@@ -299,3 +299,28 @@ func runSeekOnWrite(t *testing.T, afs afero.Fs, name string) {
 		t.Fatalf("Close: errno %v", errno)
 	}
 }
+
+func TestSeek_BeforeTheStart(t *testing.T) {
+	t.Parallel()
+
+	v := vfs.New(afero.NewMemMapFs())
+
+	f, errno := v.OpenFile("f", experimentalsys.O_RDWR|experimentalsys.O_CREAT, 0o644)
+	if errno != 0 {
+		t.Fatal(errno)
+	}
+
+	if _, errno := f.Write([]byte("12345")); errno != 0 {
+		t.Fatal(errno)
+	}
+
+	for whence, offset := range []int64{-1, -6, -6} {
+		if _, errno := f.Seek(offset, whence); errno != experimentalsys.EINVAL {
+			t.Errorf("Seek(%d, %d): errno = %v, want EINVAL", offset, whence, errno)
+		}
+	}
+
+	if at, errno := f.Seek(0, io.SeekCurrent); at != 5 || errno != 0 {
+		t.Errorf("after the refused seeks the file is at %d, %v; want 5", at, errno)
+	}
+}

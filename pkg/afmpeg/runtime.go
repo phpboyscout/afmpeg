@@ -395,7 +395,15 @@ func (r *Runtime) withDeadline(ctx context.Context) (context.Context, context.Ca
 // exit code and captured stderr; a non-zero exit is reported in Result with a
 // nil error. Only host-side failures return a non-nil error, and so does a job
 // spec with a NUL character in it.
-func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (Result, error) {
+//
+// A panic in fs is returned as an error too.
+func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (res Result, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			res, err = Result{}, errors.Newf("afmpeg: run panicked: %v", p)
+		}
+	}()
+
 	for _, arg := range args {
 		if err := refuseNUL(arg); err != nil {
 			return Result{}, errors.Wrap(err, "afmpeg: run")
@@ -446,7 +454,7 @@ func (r *Runtime) Run(ctx context.Context, fs afero.Fs, args ...string) (Result,
 	budget := quota.NewBudget(r.outputLimit)
 	ctx = quota.WithBudget(capture.WithLimits(ctx, r.capture), budget)
 
-	res, err := r.backend.Invoke(ctx, budget.Limit(fs), args...)
+	res, err = r.backend.Invoke(ctx, budget.Limit(fs), args...)
 	if budget.Exceeded() {
 		return Result{}, ErrOutputTooLarge
 	}

@@ -74,7 +74,18 @@ func (f *file) Seek(offset int64, whence int) (int64, experimentalsys.Errno) {
 		return 0, experimentalsys.EINVAL
 	}
 
+	before, err := f.af.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return 0, experimentalsys.UnwrapOSError(err)
+	}
+
+	// An offset before the start isn't valid, but an afero.File may accept it.
 	newOffset, err := f.af.Seek(offset, whence)
+	if err == nil && newOffset < 0 {
+		_, _ = f.af.Seek(before, io.SeekStart)
+
+		return 0, experimentalsys.EINVAL
+	}
 
 	return newOffset, experimentalsys.UnwrapOSError(err)
 }

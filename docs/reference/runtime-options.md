@@ -117,10 +117,14 @@ The default deadline `Run` imposes on a single invocation.
 | **When the clock starts** | after the invocation slot is acquired, so time spent queued behind another job does not eat the budget |
 | **Applies to** | every backend |
 
-On the WASM backend an invocation that overruns returns a wrapped context error,
-`afmpeg: invocation aborted`, rather than a `Result`. On the native backend the driver process
-is killed instead, which surfaces as a `Result` with a negative `ExitCode`. Either way the
-`Runtime` stays usable afterwards.
+An invocation that overruns returns a wrapped context error, `invocation aborted`, rather than a
+`Result`, so `errors.Is(err, context.DeadlineExceeded)` holds on both backends. On the native
+backend the driver is killed, and on Linux and macOS any process it started is too. The `Runtime`
+stays usable afterwards.
+
+On Linux the driver also ends when your program does. On macOS, Ctrl-C reaches your program and not
+the driver. Handle the signal, cancel the context and wait for `Run` to return, or a job in
+progress can carry on alone.
 
 A call that is still **queued** behind another invocation when its context is cancelled gives up
 there and then, with `afmpeg: run: cancelled while queued`. It does not wait for the job in front

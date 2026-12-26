@@ -7,8 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sync"
-	"sync/atomic"
 
 	"github.com/spf13/afero"
 	"gitlab.com/phpboyscout/go/errors"
@@ -125,70 +123,28 @@ func (b *Backend) invoke(ctx context.Context, fs afero.Fs, args ...string) (afmp
 
 	sockPath := ln.Addr().String()
 
-	// Accept connections and serve each against fs until the listener closes. The
-	// WaitGroup lives entirely inside this goroutine (Add before spawning a server,
-	// Wait after the accept loop ends) so there is no Add/Wait race with Invoke.
-	served := make(chan struct{})
-
-	var (
-		active  atomic.Int64
-		refused atomic.Bool
-	)
-
-	go func() {
-		var wg sync.WaitGroup
-
-		for {
-			conn, aerr := ln.Accept()
-			if aerr != nil {
-				break // listener closed
-			}
-
-			if open := active.Add(1); b.sessionLimit > 0 && open > int64(b.sessionLimit) {
-				refused.Store(true)
-				active.Add(-1)
-
-				_ = conn.Close()
-
-				continue
-			}
-
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-				defer active.Add(-1)
-
-				_ = serveConn(conn, fs)
-			}()
-		}
-
-		wg.Wait()
-		close(served)
-	}()
+	files := serve(ln, fs, b.sessionLimit)
 
 	drv, err := b.spawn(ctx, sockPath, args)
 	if err != nil {
 		_ = ln.Close()
-
-		<-served
+		_ = files.drain(leftoverGrace)
 
 		return afmpeg.Result{}, err
 	}
 
 	exitCode, stdout, stderr, werr := drv.wait()
 
-	_ = ln.Close() // stop accepting; unblocks the accept loop
+	_ = ln.Close()
 
-	<-served // let in-flight file sessions drain
-
-	if refused.Load() {
-		return afmpeg.Result{}, errors.Newf(
-			"native: the job opened more than %d files at once (raise it with WithSessionLimit)", b.sessionLimit)
-	}
+	ferr := files.drain(leftoverGrace)
 
 	if werr != nil {
 		return afmpeg.Result{}, werr
+	}
+
+	if ferr != nil {
+		return afmpeg.Result{}, ferr
 	}
 
 	return afmpeg.Result{ExitCode: exitCode, Stdout: stdout, Stderr: stderr}, nil
@@ -198,7 +154,7 @@ func (b *Backend) invoke(ctx context.Context, fs afero.Fs, args ...string) (afmp
 type driver interface {
 	// wait blocks until the driver exits and returns its exit code plus captured
 	// stdout/stderr. A non-zero exit is reported in exitCode with a nil error; only
-	// a host-side failure (a non-exit wait error) returns a non-nil error.
+	// a host-side failure, or the context ending the driver, returns an error.
 	wait() (exitCode int, stdout, stderr string, err error)
 }
 
@@ -222,14 +178,34 @@ func (b *Backend) execDriver(ctx context.Context, sockPath string, args []string
 	limits := capture.LimitsFrom(ctx)
 	stdout, stderr := capture.NewResult(limits.Result), capture.NewLog(limits.Log)
 
+	ownGroup(cmd)
+	cmd.WaitDelay = leftoverGrace
+
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 
-	if err := cmd.Start(); err != nil {
+	proc := &execProc{cmd: cmd, stdout: stdout, stderr: stderr}
+
+	kill := cmd.Cancel
+	cmd.Cancel = func() error {
+		err := kill()
+		if err == nil {
+			proc.aborted = ctx.Err()
+		}
+
+		return err
+	}
+
+	release, err := startWithHost(cmd)
+	if err != nil {
+		release()
+
 		return nil, errors.Wrap(err, "native: start driver")
 	}
 
-	return &execProc{cmd: cmd, stdout: stdout, stderr: stderr}, nil
+	proc.release = release
+
+	return proc, nil
 }
 
 // execProc adapts an exec.Cmd to the driver interface.
@@ -237,10 +213,21 @@ type execProc struct {
 	cmd    *exec.Cmd
 	stdout *capture.Result
 	stderr *capture.Log
+
+	// aborted is why the host killed the driver. It is safe to read after Wait. The
+	// context alone can't say: it may end after a driver that was killed for memory.
+	aborted error
+
+	release func()
 }
 
 func (p *execProc) wait() (int, string, string, error) {
 	err := p.cmd.Wait()
+	p.release()
+
+	if p.aborted != nil && err != nil {
+		return 0, "", "", errors.Wrap(p.aborted, "native: invocation aborted")
+	}
 
 	// Checked first, because Wait reports the refused write only for a driver that
 	// then exits 0.
@@ -250,11 +237,17 @@ func (p *execProc) wait() (int, string, string, error) {
 	}
 
 	// A non-zero exit is a normal Result, not a host error; only a non-exit failure
-	// (couldn't reap, killed by our own context, …) is surfaced as an error.
+	// (couldn't reap, …) is surfaced as an error. A driver
+	// that finished but left a child holding its output has still finished.
 	var exitErr *exec.ExitError
-	if err != nil && !errors.As(err, &exitErr) {
+	if err != nil && !errors.As(err, &exitErr) && !errors.Is(err, exec.ErrWaitDelay) {
 		return 0, "", "", errors.Wrap(err, "native: wait for driver")
 	}
 
-	return p.cmd.ProcessState.ExitCode(), stdout, p.stderr.String(), nil
+	log := p.stderr.String()
+	if state := p.cmd.ProcessState; state.ExitCode() < 0 {
+		log += "\nafmpeg: the native driver ended with " + state.String() + "\n"
+	}
+
+	return p.cmd.ProcessState.ExitCode(), stdout, log, nil
 }
