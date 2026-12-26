@@ -1,5 +1,35 @@
 # Changelog
 
+## [v0.20.0](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.20.0)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.19.3...v0.20.0)
+
+### Notes
+
+- "native.NewFromRelease" returns an error if its cache directory, or any directory on the way to it, belongs to another user or can be written by one. It does so before it downloads anything. A directory that root owns is accepted. Above the cache, so is a sticky one, such as "/tmp", and one open only to its owner's private group. The message names the directory. To fix it, set "XDG_CACHE_HOME" to a directory of your own. If you can't, as in some containers, and you trust every user who can write there, pass "afmpeg.WithReleaseSharedDriverCache()", which is off by default.
+
+- The native driver no longer receives your process's whole environment. It gets variables starting "AFMPEG_", "LD_" or "MALLOC_", and "GLIBC_TUNABLES", "TZ" and "TZDIR". Use "native.WithInheritedEnv" to pass others by name.
+
+- One job can now write at most 64 GiB, and returns "ErrOutputTooLarge" past that. "WithOutputLimit" changes the limit, and should be set below your free memory if jobs write to an in-memory filesystem. On the native backend a job can also hold at most 256 files open at once, which "native.WithSessionLimit" changes. "Configure" applies native options to a backend that came from "native.NewFromRelease".
+
+- "Result.Stderr" now holds at most 1 MiB. A longer log keeps its start and its end, with a line between them saying how much was dropped. "WithLogLimit" changes the limit, and "WithLogLimit(0)" removes it. A result over 64 MiB returns "ErrResultTooLarge", which "WithResultLimit" changes the same way.
+
+- On the WebAssembly backend, a job whose output is under "/tmp" now returns "ErrScratchOutput" before it starts. It used to report success and discard the file. The native backend still writes to "/tmp" in the filesystem you pass.
+
+### Features
+
+- **native**: give the driver only the environment it needs ([57bb937](https://gitlab.com/phpboyscout/afmpeg/-/commit/57bb937ed035e84d1890447d26302258d9b1aed7))
+- bound how much of the host one job can use ([ce99bb6](https://gitlab.com/phpboyscout/afmpeg/-/commit/ce99bb691152d5ca7f56f4886052c78d00d234e7))
+- bound the log and result a job can return ([51d3b3a](https://gitlab.com/phpboyscout/afmpeg/-/commit/51d3b3ae9210da11db1fa1d66fcb2d2c80005cdd))
+
+### Bug Fixes
+
+- **deps**: update go modules ([3bd8e92](https://gitlab.com/phpboyscout/afmpeg/-/commit/3bd8e92294ee71053612d50cd4f02eb403a4edb6))
+- **native**: refuse a driver cache that another user controls ([7ab4bf9](https://gitlab.com/phpboyscout/afmpeg/-/commit/7ab4bf9e3b2192b687f24f97b2d62029790388c9))
+- refuse a WebAssembly job whose output would be thrown away ([e00215d](https://gitlab.com/phpboyscout/afmpeg/-/commit/e00215d418a6fa83a3c540b7781b6cac4cffbada))
+- **fetch**: don't cache a download that isn't a module ([4b6e422](https://gitlab.com/phpboyscout/afmpeg/-/commit/4b6e422fe40f9cebb5db6a2c604241dde45a8469))
+- **native**: let callers that start together all run the driver ([918d4f7](https://gitlab.com/phpboyscout/afmpeg/-/commit/918d4f7355b9b87ce39aad26e711289703061124))
+
 ## [v0.19.3](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.19.3)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.19.2...v0.19.3)
