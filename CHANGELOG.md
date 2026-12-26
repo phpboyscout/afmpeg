@@ -1,5 +1,23 @@
 # Changelog
 
+## [v0.20.1](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.20.1)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.20.0...v0.20.1)
+
+### Notes
+
+- The message of the error from a failed download no longer includes the query, user name or password of an address. `errors.Is` still finds the cause of a failed connection or a cancelled download.
+
+- On the native backend, a job that is cancelled or passes its deadline now returns the context's error, as on WebAssembly. It used to return a "Result" with a negative "ExitCode" and no error, so code that checks for that must check the error instead. Cancelling also stops anything the driver started. A driver that something else kills still returns a "Result", and its log now says by which signal. On macOS, Ctrl-C no longer reaches the driver, so handle the signal, cancel the context and wait for "Run" to return.
+
+- A path, filter or option that contains a NUL character is now an error, which shows the value with the character escaped.
+
+### Bug Fixes
+
+- **fetch**: leave the full URL out of download errors ([373d2bb](https://gitlab.com/phpboyscout/afmpeg/-/commit/373d2bb470bee003c2436e8aa1e9f3eea249beac))
+- **native**: end a job cleanly when something goes wrong around it ([b355ac9](https://gitlab.com/phpboyscout/afmpeg/-/commit/b355ac9fa543a959e18cdfd58448a48006b52051))
+- refuse a NUL character in a job ([f6575fd](https://gitlab.com/phpboyscout/afmpeg/-/commit/f6575fd6ecd87fd9efa3af2fbea0fb18f1782844))
+
 ## [v0.20.0](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.20.0)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.19.3...v0.20.0)
