@@ -154,7 +154,7 @@ and nothing reaches the disk. Add this to `run`, after the engine is built:
 	}
 ```
 
-Any afero backend works here: `OsFs` for real files, `BasePathFs` to sandbox a directory. The
+Any afero backend works here: `OsFs` for real files, `BasePathFs` for one folder of them. The
 job doesn't change; only where the bytes live does.
 
 ## Describe the job

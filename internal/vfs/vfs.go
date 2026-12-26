@@ -152,9 +152,8 @@ func (f *FS) Stat(name string) (wsys.Stat_t, experimentalsys.Errno) {
 	return statFromInfo(info), 0
 }
 
-// Lstat returns file status for path without following symlinks. The afero
-// backends afmpeg targets (MemMapFs in particular) do not model symlinks, so
-// this is equivalent to Stat.
+// Lstat returns the same status as Stat: it follows a link on purpose, because a
+// job sees the file a link points to and never the link.
 func (f *FS) Lstat(name string) (wsys.Stat_t, experimentalsys.Errno) {
 	return f.Stat(name)
 }

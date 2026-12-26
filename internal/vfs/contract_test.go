@@ -113,7 +113,7 @@ func TestStatAndLstat(t *testing.T) {
 		t.Fatalf("Stat nlink = %d, want 1", st.Nlink)
 	}
 
-	// Lstat mirrors Stat for the symlink-free backends afmpeg targets.
+	// Lstat follows links on purpose, so it mirrors Stat.
 	lst, errno := v.Lstat("f.bin")
 	if errno != 0 || lst.Size != st.Size {
 		t.Fatalf("Lstat = %+v errno=%v, want size %d", lst, errno, st.Size)

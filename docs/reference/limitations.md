@@ -24,9 +24,9 @@ backend. Every encode and decode is software.
 **No device or capture input.** No cameras, no screen capture, no `/dev/video0`. There is
 nothing to open.
 
-**No symbolic or hard links.** The filesystem bridge returns `ENOSYS` for `link`, `symlink` and
-`readlink`, and for `chmod` and `utimens`. A workflow that resolves inputs through a symlink
-will not work.
+**A job can't create links.** The filesystem bridge returns `ENOSYS` for `link`, `symlink` and
+`readlink`, and for `chmod` and `utimens`. A link that is already in a folder on disk is
+[followed](guest-filesystem.md#links-on-a-disk-filesystem), for reading and for most writing.
 
 **No shelling out.** afmpeg does not run a host `ffmpeg` and cannot be pointed at one. A backend that
 does is [planned, not built](../explanation/concepts/architecture.md#which-ways-of-running-ffmpeg-exist-today). Command-line syntax is not accepted either: jobs are described as

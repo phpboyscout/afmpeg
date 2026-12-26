@@ -52,6 +52,21 @@ To use full paths on both backends, pass `afero.NewBasePathFs(afero.NewOsFs(), "
 whole disk, so the warning applies. A path under `/tmp` is the exception: on the WebAssembly backend
 it is always the job's own private `/tmp`, never the machine's.
 
+### Links on a disk filesystem
+
+A job can't create a link or ask whether a name is one, but the filesystem you pass may follow it. Both
+`afero.OsFs` and `afero.BasePathFs` over it do, on both backends:
+
+- An input that is a link reads the file it points to, in or out of the job folder.
+- An output that is a link is written to the file it points to, if the engine writes that format in
+  place. An HLS playlist is written under a temporary name and renamed, so it replaces the link and
+  the file the link pointed to doesn't change.
+- A linked folder in the middle of a path is followed too.
+
+So `BasePathFs` decides what a **name** can reach, not what a link can. Only your own service should be
+able to create links in a job folder. If you unpack an archive there, leave its links out. An in-memory
+filesystem, `afero.NewMemMapFs()`, has no links.
+
 ## Synthetic locations
 
 The WebAssembly backend serves these itself. The native backend has none of them.
@@ -89,7 +104,7 @@ Consequences worth knowing before you go looking for a file:
 | seek | All three whences; anything else is `EINVAL`. Backward seek on a file open for writing is supported and tested, because it is the case the whole design turns on. |
 | truncate | Resizes the file. |
 | sync / datasync | Both map to the afero file's `Sync`; afero has no data-only flush. |
-| stat / lstat | Identical, since the afero backends afmpeg targets do not model symlinks. |
+| stat / lstat | Identical: both describe the file a link points to, never the link. |
 | mkdir, rename, unlink, rmdir | POSIX-faithful: unlinking a directory is `EISDIR`, rmdir on a non-directory is `ENOTDIR`. |
 
 Two conventions the guest depends on:
@@ -106,7 +121,7 @@ These return `ENOSYS` to the guest:
 | Operation | Consequence |
 |---|---|
 | `chmod` | Permission changes are ignored; the modes on your `afero.Fs` are whatever you set. |
-| `link`, `symlink`, `readlink` | No links of either kind. A workflow that expects a symlinked input will not work. |
+| `link`, `symlink`, `readlink` | A job can't create or read a link. One already on disk is [followed](#links-on-a-disk-filesystem). |
 | `utimens` | Timestamps cannot be set. |
 
 There is also no networking of any kind. See [Limitations](limitations.md#what-afmpeg-cannot-do-at-all).
