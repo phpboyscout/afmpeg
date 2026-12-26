@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.21.0](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.21.0)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.20.1...v0.21.0)
+
+### Notes
+
+- New "OpenJobFolder" opens a folder on disk for jobs and refuses any link in it that leads outside, for reading and for writing. Use it for a folder that other people's files go into. A job that needed a refused file returns "ErrOutsideJobFolder", and one that can finish without an input it was refused still succeeds. A refused output always fails the job. Jobs on any other filesystem behave as before.
+
+### Features
+
+- open a job folder that links can't lead out of ([a97b2cb](https://gitlab.com/phpboyscout/afmpeg/-/commit/a97b2cb8e39c225c610c8db1f1f4a623552852e5))
+
 ## [v0.20.1](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.20.1)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.20.0...v0.20.1)
