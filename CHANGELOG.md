@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.22.0](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.22.0)
+
+[Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.21.0...v0.22.0)
+
+### Notes
+
+- A folder opened with "OpenJobFolder" now refuses named pipes, sockets and devices as well as links that lead out. A job that needed one returns the new "ErrNotRegularFile". Jobs on any other filesystem behave as before.
+
+### Features
+
+- open only files and folders in a job folder ([e83daa9](https://gitlab.com/phpboyscout/afmpeg/-/commit/e83daa9d7a2efff933de0f2f094a86254cf20158))
+
 ## [v0.21.0](https://gitlab.com/phpboyscout/afmpeg/-/releases/v0.21.0)
 
 [Compare to previous version](https://gitlab.com/phpboyscout/afmpeg/-/compare/v0.20.1...v0.21.0)
