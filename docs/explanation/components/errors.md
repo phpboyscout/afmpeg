@@ -57,6 +57,13 @@ A refused output always fails the job. A refused input fails it only if the engi
 the file. [The guest filesystem](../../reference/guest-filesystem.md#a-folder-links-cant-lead-out-of) lists
 what is refused.
 
+### `ErrNotRegularFile`
+
+Returned for a job on a folder opened with `OpenJobFolder`, when the job needed something in it that is
+neither a file nor a folder: a named pipe, a socket or a device. A pipe is refused at once, whether or not
+anything has its other end open. The message gives the name the job used. When it fails the job, and what
+the `Result` holds, is the same as for [`ErrOutsideJobFolder`](#erroutsidejobfolder).
+
 ### `ErrResultTooLarge`
 
 Returned by `Run`, `RunJob`, `Probe` and `Frames` when the engine's result passes the

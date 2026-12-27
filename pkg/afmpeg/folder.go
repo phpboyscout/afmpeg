@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/spf13/afero"
@@ -17,12 +18,17 @@ import (
 // refused, because its name or a link leads out of the folder.
 var ErrOutsideJobFolder = errors.NewSentinel("afmpeg.outside_job_folder", "afmpeg: the file is outside the job folder")
 
+// ErrNotRegularFile is returned for a job that needed a file a JobFolder refused,
+// because it is a pipe, a socket or a device.
+var ErrNotRegularFile = errors.NewSentinel("afmpeg.not_regular_file", "afmpeg: not a regular file")
+
 var errFolderClosed = errors.Wrap(fs.ErrClosed, "afmpeg: the job folder")
 
 const permissionBits = 0o777 // all that os.Root accepts
 
-// JobFolder is a folder on disk that links can't lead out of. It is an afero.Fs,
-// so pass it to a job like any other filesystem.
+// JobFolder is a folder on disk that links can't lead out of, and in which only
+// files and folders can be opened. It is an afero.Fs, so pass it to a job like any
+// other filesystem.
 type JobFolder struct {
 	root    *os.Root
 	escapes error // what root's errors wrap when a path leads out
@@ -69,15 +75,36 @@ func (f *JobFolder) Open(name string) (afero.File, error) {
 	return f.OpenFile(name, os.O_RDONLY, 0)
 }
 
-// OpenFile implements afero.Fs.
+// OpenFile implements afero.Fs. It opens only files and folders.
 func (f *JobFolder) OpenFile(name string, flag int, perm os.FileMode) (afero.File, error) {
-	file, err := f.root.OpenFile(inFolder(name), flag, perm&permissionBits)
+	path := inFolder(name)
+	notRegular := &fs.PathError{Op: "open", Path: name, Err: ErrNotRegularFile}
+
+	// Without O_NONBLOCK, opening a pipe waits for its other end.
+	file, err := f.root.OpenFile(path, flag|syscall.O_NONBLOCK, perm&permissionBits)
 	if err != nil {
+		if info, statErr := f.root.Stat(path); statErr == nil && !fileOrFolder(info) {
+			return nil, notRegular
+		}
+
 		return nil, f.refusal("open", name, err)
+	}
+
+	info, err := file.Stat()
+	if err != nil || !fileOrFolder(info) {
+		_ = file.Close()
+
+		if err == nil {
+			err = notRegular
+		}
+
+		return nil, err
 	}
 
 	return file, nil
 }
+
+func fileOrFolder(info os.FileInfo) bool { return info.Mode().IsRegular() || info.IsDir() }
 
 // Stat implements afero.Fs.
 func (f *JobFolder) Stat(name string) (os.FileInfo, error) {
@@ -169,12 +196,9 @@ func (r *refusals) note(err error, writes bool, names ...string) error {
 
 	switch {
 	case errors.Is(err, ErrOutsideJobFolder):
-		quoted := make([]string, len(names))
-		for i, name := range names {
-			quoted[i] = strconv.Quote(name)
-		}
-
-		refused = errors.Wrap(ErrOutsideJobFolder, strings.Join(quoted, " to "))
+		refused = refusalOf(ErrOutsideJobFolder, names)
+	case errors.Is(err, ErrNotRegularFile):
+		refused = refusalOf(ErrNotRegularFile, names)
 	case errors.Is(err, errFolderClosed):
 		refused, writes = errFolderClosed, true // no job can do without the whole folder
 	default:
@@ -193,6 +217,15 @@ func (r *refusals) note(err error, writes bool, names ...string) error {
 	}
 
 	return err
+}
+
+func refusalOf(reason error, names []string) error {
+	quoted := make([]string, len(names))
+	for i, name := range names {
+		quoted[i] = strconv.Quote(name)
+	}
+
+	return errors.Wrap(reason, strings.Join(quoted, " to "))
 }
 
 // ask notes a name that never reached the filesystem, if it would have been refused.

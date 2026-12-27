@@ -68,10 +68,17 @@ So `BasePathFs` decides what a **name** can reach, not what a link can. If other
 the folder, open it as a [job folder](#a-folder-links-cant-lead-out-of) instead. An in-memory filesystem,
 `afero.NewMemMapFs()`, has no links.
 
+### Pipes on a disk filesystem
+
+`OsFs` and `BasePathFs` open a named pipe like any other file, so a job can read from one. Opening it waits
+until something opens the other end, and a deadline on the context doesn't end that wait. Pass a job a pipe
+only if you know something is using the other end. A [job folder](#a-folder-links-cant-lead-out-of) refuses
+pipes.
+
 ### A folder links can't lead out of
 
 `OpenJobFolder` opens a folder on disk and refuses any link in it that leads somewhere else, on both
-backends. Use it for a folder that other people's files go into, such as an unpacked archive:
+backends. It also refuses anything that isn't a file or a folder. Use it for a folder that other people's files go into, such as an unpacked archive:
 
 ```go
 folder, err := afmpeg.OpenJobFolder("/srv/job")
@@ -91,17 +98,20 @@ result, err := runtime.RunJob(ctx, folder, job)
 | a link written as a full path, even one that points back inside | refused | refused |
 | a linked folder that leads out, in the middle of a path | refused | refused |
 | a name that leads out, such as `../other.mp4` | refused | refused |
+| a named pipe, a socket or a device | refused | refused |
 
 An output that the engine renames into place, such as an HLS playlist, replaces a link of that name with
 a file in the folder.
 
 !!! warning "A job can succeed without a file that was refused"
-    If the engine can finish without the file, the job succeeds and nothing tells you that a link was
-    refused. For example, an image sequence ends at the first image that can't be opened, so the output is
+    If the engine can finish without the file, the job succeeds and nothing tells you about the
+    refusal. For example, an image sequence ends at the first image that can't be opened, so the output is
     shorter.
 
-A job fails with [`ErrOutsideJobFolder`](../explanation/components/errors.md#erroutsidejobfolder) if a
-file it writes was refused, whatever the engine reports, or if it failed after any file was refused. A job
+A job fails if a file it writes was refused, whatever the engine reports, or if it failed after any file was
+refused. The error is [`ErrNotRegularFile`](../explanation/components/errors.md#errnotregularfile) for a
+pipe, a socket or a device, and
+[`ErrOutsideJobFolder`](../explanation/components/errors.md#erroutsidejobfolder) for the rest. A job
 on a folder that is already closed fails with an error that matches `os.ErrClosed`.
 
 To tell whether a name was refused, the WebAssembly backend calls `Stat` with any `../` name a job uses, on
